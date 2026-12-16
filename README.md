@@ -39,6 +39,36 @@ console.log(review(draft)) // ['reviewed']
 
 Returns fields requiring attention. Checks URL syntax only. The reviewed flag is supplied by the caller. This library cannot establish approval, verify facts or publish.
 
+## ShowCheck
+
+Compare the image shown on a card with the assets allowed there. Pass one observation per item, placement and viewport. The caller supplies the rules and browser measurements. ShowCheck never fetches or republishes an image.
+
+一覧で使える画像と実際の表示を1件ずつ照合します。掲載条件は呼び出し側で指定します。画像の取得や転載は行いません。
+
+```js
+import { showCheck } from './index.mjs'
+
+const result = showCheck({
+  id: 'hall', surface: 'directory@390',
+  allowedIds: ['hall-photo'], imageId: 'generic', fallback: true,
+  loaded: true, visible: true
+})
+console.log(result.issues) // ['missing']
+```
+
+Use the same ID for different sizes of a photo. An empty list permits only a known generic fallback. Omit the list when permissions are unknown. Set `loaded` after decoding and `visible` after checking the layout. Multiple issues can apply.
+
+同じ写真の縮小版には同じIDを使います。`allowedIds: []` は共通画像のみ可、未指定は要確認です。`fallback: true` は共通画像と確認した場合だけ指定します。読み込みと表示状態はブラウザで確認して渡します。
+
+| Issue | Meaning / 判定 |
+| --- | --- |
+| missing | No image or fallback replacing a required photo / 画像なし・専用画像の欠落 |
+| not-allowed | ID outside the supplied list / 指定された候補と不一致 |
+| load-error | Image failed to load / 読み込み失敗 |
+| hidden | Not displayed / 非表示 |
+| review | Unknown policy / 掲載条件を要確認 |
+| unchecked | Incomplete observations / 読み込み・表示の確認未完了 |
+
 ## Next / 次の課題
 
 Map a WordPress draft to the input fields / WordPressの下書き項目と対応づける

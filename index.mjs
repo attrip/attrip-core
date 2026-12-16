@@ -21,3 +21,22 @@ export function review(draft = {}) {
   if (draft.reviewed !== true) missing.push('reviewed')
   return missing
 }
+
+// ShowCheck compares one observed image with the policy for its placement.
+// Use stable asset IDs across sizes. Only mark a known generic image as fallback.
+export function showCheck({ id, surface, allowedIds, imageId, fallback = false, loaded, visible }) {
+  const issues = []
+  const known = Array.isArray(allowedIds) &&
+    allowedIds.every(value => typeof value === 'string' && value.trim())
+  if (!known) issues.push('review')
+  if (typeof imageId !== 'string' || !imageId.trim()) {
+    issues.push('missing')
+  } else {
+    if (known && fallback && allowedIds.length) issues.push('missing')
+    if (known && !fallback && !allowedIds.includes(imageId)) issues.push('not-allowed')
+    if (loaded === false) issues.push('load-error')
+    if (visible === false) issues.push('hidden')
+    if (![loaded, visible].every(value => typeof value === 'boolean')) issues.push('unchecked')
+  }
+  return { id, surface, issues }
+}
