@@ -101,3 +101,28 @@ test('reject incomplete configuration and concurrent edits before publishing', a
   } }), /changed during rendering/)
   assert.equal(files.size, 0)
 })
+
+import { stillBroken } from './stillbroken.mjs'
+const issue = { id: 'banner', reported: '2026-02-03', paths: ['feed.html'],
+  history: ['before','today','later','seed','other'].map((sha,i)=>({
+    sha, date: ['2026-02-02','2026-02-03','2026-02-04','2026-02-05','2026-02-05'][i],
+    baseline: sha==='seed', paths: [sha==='other'?'x':'feed.html']
+  })) }
+const sampleProbe = { date: '2026-02-06', surface: 'mobile' }
+test('a later commit cannot clear a live failure', () => {
+  const r = stillBroken({...issue, previous:'not-reproduced',
+    checks:[{...sampleProbe,pass:false},{...sampleProbe,surface:'desktop'}]})
+  assert.equal(r.status,'reproduced')
+  assert.deepEqual(r.later,['later'])
+  assert.deepEqual(r.sameDay,['today'])
+  assert.deepEqual(r.unknown,['desktop'])
+  assert.ok(r.possibleRegression)
+})
+test('missing, stale and inconclusive observations need review', () => {
+  for (const checks of [[],[sampleProbe],[{...sampleProbe,pass:'false'}],[{...sampleProbe,date:'2026-01-01',pass:true}]])
+    assert.equal(stillBroken({...issue,checks}).status,'review')
+  assert.throws(()=>stillBroken({...issue,reported:'2026-02-31',checks:[]}))
+})
+test('all observed surfaces passed', () => {
+  assert.equal(stillBroken({...issue,checks:[{...sampleProbe,pass:true}]}).status,'not-reproduced')
+})

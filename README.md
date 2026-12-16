@@ -122,3 +122,28 @@ Tell us what you tried, what happened, and what you expected. A plain-language i
 「何をしたら、どうなった。本当はこうなってほしい」と普段の言葉で Issue に書いてください。解決策は思いつかなくても大丈夫です。例には架空のデータを使ってください。修正時は再現テストを追加し、上のコマンドで確認してください。
 
 [MIT](LICENSE)
+
+## StillBroken
+
+Combine issue dates, relevant Git history and live checks. No network calls.
+過去の指摘と関連する変更を並べ、実際に再現できたかを掲載面ごとに判定します。
+
+Run from the repository root with Node.js 22+.
+
+```sh
+node --input-type=module <<'JS'
+import { stillBroken } from './index.mjs'
+console.log(stillBroken({
+  id: 'banner', reported: '2026-02-03', paths: ['feed.html'],
+  history: [{sha:'abc123',date:'2026-02-04',paths:['feed.html']}],
+  checks: [{surface:'mobile', date:'2026-02-05', pass:false}]
+}).status) // reproduced
+JS
+```
+
+Provide one latest observation per expected surface, including unavailable
+checks with null pass. Use one time zone, exact file paths and YYYY-MM-DD.
+Mark initial imports with baseline:true. A failure wins over incomplete
+coverage. Missing evidence returns review. All passing returns not-reproduced
+for the tested scope only. Supply previous:'not-reproduced' for a comparable
+prior run to flag possible regressions. Commit dates alone never prove a fix.

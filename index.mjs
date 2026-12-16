@@ -42,3 +42,4 @@ export function showCheck({ id, surface, allowedIds, imageId, fallback = false, 
 }
 
 export { checkCard, syncCard } from './card.mjs'
+export { stillBroken } from './stillbroken.mjs'
