@@ -1,7 +1,7 @@
 # attrip-core
-Check editorial metadata before publishing AI-assisted drafts.
+Review editorial metadata and keep shared images in sync across pages.
 
-下書きの未入力項目と人による確認の有無を調べます。
+下書きの確認と、一覧・トップ・SNSで使う画像の更新漏れをチェックします。
 
 ## What guides us / 開発の原点
 
@@ -23,6 +23,7 @@ Node.js 22+ · No dependencies · 追加パッケージ不要
 git clone https://github.com/attrip/attrip-core.git
 cd attrip-core
 node demo.mjs
+node card-demo.mjs
 node --test test.mjs
 ```
 
@@ -68,6 +69,47 @@ Use the same ID for different sizes of a photo. An empty list permits only a kno
 | hidden | Not displayed / 非表示 |
 | review | Unknown policy / 掲載条件を要確認 |
 | unchecked | Incomplete observations / 読み込み・表示の確認未完了 |
+
+### ShowCheck card sync / 集合絵の自動更新
+
+A character got a new face, but the gallery still showed the old one. The same problem appears when a podcast changes its guest photos. Use one recipe per work and run `syncCard` from your release hook.
+
+キャラの顔を変えたのに集合絵だけ古い。番組のゲスト写真や作品集でも起きる問題です。作品ごとに素材・レイアウト・掲載先を決め、公開処理から呼び出します。
+
+Run [node card-demo.mjs](card-demo.mjs) locally. Open the printed SVG paths to compare the two covers. The demo writes only to a temporary directory.
+
+`node card-demo.mjs` で架空の惑星を3つ並べます。出力先のSVGを開くと中央の惑星が変わります。初回生成 → 変更なし → 同名素材の更新 → トップだけ古い状態からの修復を手元で試せます。
+
+```js
+import { syncCard } from './index.mjs'
+
+// Supply your own storage, renderer and publishing functions.
+const result = await syncCard({
+  recipe: 'episode-7/grid-v1',
+  surfaces: ['directory', 'home', 'og:image', 'twitter:image'],
+  previous: await loadManifest(),
+  read: readOrderedPhotos,
+  render: composeJPEG,
+  publish: updateAllReferences,
+  observe: readServedImage
+})
+await saveManifest(result.manifest)
+```
+
+| Adapter | Contract / 役割 |
+| --- | --- |
+| read() | Return an ordered array of `{ id, bytes }` with unique string IDs. 素材を表示順に毎回読み直す |
+| render(sources) | Return the composite bytes. タイトルやレイアウトを変えたら recipe も変える |
+| publish({ bytes, cardHash, inputHash, surfaces }) | Store the image under a versioned URL and update all references together. 画像のSHA-256をURLに使い、各掲載先をまとめて更新する |
+| observe(surface) | Read back bytes from the actual placement, or return null if absent. 公開先の参照をたどり実際の画像を返す。取得エラーは例外にする |
+
+Use non-empty Uint8Array or Buffer values for bytes. All adapters may be async. SHA-256 covers the ordered IDs, file contents and recipe. Identical inputs still trigger a check of every surface. For a read-only audit use `await checkCard({ cardHash, surfaces, observe })` from index.mjs. It returns an array of missing or stale placements. Use identical files across placements or a separate manifest per rendition.
+
+公開直前に素材を再取得し、生成中に変わった場合は中止します。素材が同じでも全掲載先を照合します。バイト単位で比較するため、別サイズや再圧縮版には別の記録を使います。参照先のメタタグと実際の画像を照合でき、SNS側のキャッシュは対象外です。
+
+Only persist the returned manifest after success. Verification failures throw with `error.issues`. The host controls scheduling, access rights, atomic publication, conflict checks at write time and rollback. Keep credentials and unpublished assets outside this repository.
+
+成功時のみ作品ごとに manifest を保存します。公開後の不一致は例外の `issues` に掲載先と理由が入ります。実行のタイミング、書き込み時の競合対策、公開権限、復旧処理は各サイトで設定します。
 
 ## Next / 次の課題
 

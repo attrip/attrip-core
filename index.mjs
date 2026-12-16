@@ -40,3 +40,5 @@ export function showCheck({ id, surface, allowedIds, imageId, fallback = false, 
   }
   return { id, surface, issues }
 }
+
+export { checkCard, syncCard } from './card.mjs'
