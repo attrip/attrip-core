@@ -294,3 +294,7 @@ GitHubの更新を検出し、候補版で全作品を検査します。全件�
 ```sh
 python3 -B rollout/test_rollout.py
 ```
+
+## Asset optimization / 画像とJavaScriptの軽量化
+
+[Optional build helpers](./optimize/) for WebP thumbnails, JavaScript minification and transfer budgets.

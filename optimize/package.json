@@ -1,0 +1,7 @@
+{
+  "name": "attrip-asset-optimizer",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test.mjs" },
+  "dependencies": { "sharp": "0.35.6", "esbuild": "0.28.2" }
+}
