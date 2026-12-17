@@ -248,3 +248,15 @@ node monitor-site.mjs inventory.json state.json
   notifier. Persistent identical failures remain visible in the exit code.
   `failure` signals a new or changed failure, `review` an incomplete check,
   and `recovered` a passing check following a failure.
+
+## [StillBroken rollout](rollout/README.md)
+
+Poll a trusted GitHub branch, verify every configured target with the candidate,
+and switch releases atomically. If the activation check fails, restore the previous link.
+
+GitHubの更新を検出し、候補版で全作品を検査します。全件合格したときだけ
+配信先を切り替え、反映直後の確認に失敗した場合は直前の版に戻します。
+
+```sh
+python3 -B rollout/test_rollout.py
+```
