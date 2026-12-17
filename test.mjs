@@ -230,3 +230,32 @@ test('redirects require an allowed origin and URL changes require review', async
   assert.deepEqual(next.review, [{ id: 'a', reason: 'changed-url' }])
   assert.equal(next.works[0].url,work.url)
 })
+
+import { checkPhotoCredit } from './index.mjs'
+
+const exhibit = { imageId: 'hall-1', credit: '© Léa Park', source: 'https://example.org/photos/1', photoLink: '/hall', digest: 'abc' }
+const seen = { ...exhibit, count: 1, loaded: true, visible: true, creditVisible: true }
+const inspectCredit = patch => checkPhotoCredit({ id: 'hall', surface: 'news', expected: exhibit, observed: { ...seen, ...patch } }).issues
+
+test('photo and credit are paired, even after a venue changes', () => {
+  assert.deepEqual(inspectCredit({ credit: ' ©  Le\u0301a\nPark ' }), [])
+  assert.deepEqual(inspectCredit({ credit: '© Other' }), ['credit-mismatch'])
+  assert.deepEqual(inspectCredit({ imageId: 'hall-2' }), ['not-allowed'])
+  assert.deepEqual(inspectCredit({ source: '', photoLink: '/other', digest: 'def' }), ['source', 'photo-link', 'bytes'])
+})
+test('missing, hidden, duplicated and unmeasured content cannot pass', () => {
+  for (const [patch, code] of [
+    [{ credit: ' ' }, 'credit-missing'], [{ creditVisible: false }, 'credit-hidden'],
+    [{ creditVisible: undefined }, 'unchecked'], [{ visible: false }, 'hidden'],
+    [{ count: 2 }, 'count'], [{ loaded: false }, 'load-error'], [{ imageId: '' }, 'missing']
+  ]) assert.ok(inspectCredit(patch).includes(code))
+})
+test('no photo is separate from unknown approval and unknown observation', () => {
+  for (const expected of [undefined, {}, { ...exhibit, credit: '' }, { ...exhibit, source: null }])
+    assert.deepEqual(checkPhotoCredit({ expected, observed: seen }).issues, ['review'])
+  const empty = observed => checkPhotoCredit({ expected: null, observed }).issues
+  assert.deepEqual(empty({ count: 0 }), [])
+  assert.deepEqual(empty({}), ['unchecked'])
+  assert.deepEqual(empty(seen), ['unexpected-photo'])
+  assert.deepEqual(empty({ count: 0, credit: 'Old' }), ['unexpected-photo'])
+})

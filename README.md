@@ -70,6 +70,40 @@ Use the same ID for different sizes of a photo. An empty list permits only a kno
 | review | Unknown policy / 掲載条件を要確認 |
 | unchecked | Incomplete observations / 読み込み・表示の確認未完了 |
 
+### ShowCheck photo credits / 写真とクレジットの照合
+
+Use one trusted record per item and placement. Compare it with what a visitor sees.
+For example, the venue photo changed but the previous photographer is still credited.
+
+```js
+import { checkPhotoCredit } from './index.mjs'
+
+const result = checkPhotoCredit({
+  id: 'concert-hall', surface: 'news@390',
+  expected: { imageId: 'stage', credit: '© A. Lee', source: 'https://example.org/photos/stage' },
+  observed: {
+    imageId: 'stage', credit: '© J. Park', source: 'https://example.org/photos/stage',
+    loaded: true, visible: true, creditVisible: true, count: 1
+  }
+})
+console.log(result.issues) // ['credit-mismatch']
+```
+
+Select `expected` from the approved catalog using the item ID. Measure `observed` independently.
+Supply `source` (attribution URL), `photoLink` (click destination) and `digest` (file hash)
+on both sides to enforce exact matches. Use digests only for identical renditions.
+Credit comparisons normalize Unicode NFC and whitespace, preserving case and punctuation.
+For a text-only item use `expected: null` and report `observed.count` explicitly.
+Missing approval returns `review`. The function does not fetch assets or establish permission.
+
+施設や商品ごとに、掲載を許可された写真IDとクレジットを台帳から取得し、ブラウザで確認した表示と照合します。
+出典、写真のリンク先、同じサイズ・形式の画像のハッシュも任意で比較できます。
+写真なしを指定した場合は表示枚数が0で、古い写真やクレジットが残っていないことを確認します。
+掲載許可は事前に確認してください。
+
+Additional issues include `credit-missing`, `credit-mismatch`, `credit-hidden`, `source`,
+`photo-link`, `bytes`, `count` and `unexpected-photo`. Supply the measured count to detect duplicates.
+
 ### ShowCheck card sync / 集合絵の自動更新
 
 A character got a new face, but the gallery still showed the old one. The same problem appears when a podcast changes its guest photos. Use one recipe per work and run `syncCard` from your release hook.
