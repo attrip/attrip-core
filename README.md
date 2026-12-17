@@ -185,3 +185,66 @@ window starting on or after publication require review. A view can reflect
 testing, an older work at the same URL or a tracking change. Verify release
 records before editing any date. Use `first` as the earliest observed day
 within the supplied rows.
+
+## StillBroken · Discover published works and check GA4 / 新作とGA4の監視
+
+公開済みの作品一覧を毎回読み込むと、前回の監視対象を残したまま新作を追加できます。
+1ページの初回表示中に対象の測定IDへ送られる `page_view` を数えます。
+実際の閲覧者がゼロだった日も検査できます。GA4の管理画面への到着確認は別途行ってください。
+
+Try the offline example with `node monitor-demo.mjs`. The library needs no browser
+dependency. For a live check of a site you operate, export a **trusted** JSON
+snapshot from your CMS or build process to `inventory.json`. Replace both the
+example origin and the measurement ID.
+
+```json
+{
+  "site": "https://example.org",
+  "measurementId": "G-DEMO",
+  "keys": ["mode"],
+  "candidates": [
+    { "id": "garden", "url": "/garden/", "published": true },
+    { "id": "quiz", "url": "/quiz/?mode=easy", "published": true },
+    { "id": "draft", "url": "/draft/", "published": false }
+  ]
+}
+```
+
+Run from a local checkout. Keep both JSON files outside the public web root.
+The optional runner needs a recent Playwright with WebSocket routing.
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node monitor-site.mjs inventory.json state.json
+```
+
+毎日、静的サイトのビルド結果やCMSから一覧を生成して上記のコマンドを実行します。
+`state.json` は次回も使います。標準出力の `added` が新作、`review` が登録の要確認、
+`alerts` が通知の候補です。メールなどへの送信は利用側で設定してください。
+
+- `discoverWorks` accepts stable IDs and explicitly published entries. It keeps
+  previous items if the feed shrinks. To retire an item intentionally, remove
+  it from both state arrays and the source. Changed URLs under an existing ID
+  require review. Use `expected` for a redirect destination, `origins` for
+  additional trusted origins, and `keys` for query parameters identifying
+  distinct works. Only the normalized target is used for deduplication.
+  Library callers may pass an async `resolve(url, candidate)` to look up
+  canonical targets. Restrict any requests and redirects to your own sites.
+- `ga4Views(url, body)` parses standard Google Analytics `/g/collect` query
+  strings and newline-delimited event bodies. `checkPageView` expects views
+  from a single fresh navigation. Supply `complete: true` only after observation.
+  Zero events means `missing`, multiple views to the selected ID mean
+  `duplicate`. Other outcomes include `wrong-destination`, `wrong-location`,
+  and `incomplete`. An interrupted check preserves the last failure.
+- The runner intercepts analytics requests before delivery. It permits GETs
+  to the configured origins and Google Tag Manager scripts, blocks other
+  requests, and waits `waitMs` (default 3000) after DOM readiness. Adapt it
+  for consent flows, delayed tags, external dependencies, client-side route
+  changes or first-party collection. Use an isolated test environment.
+  Avoid secrets in URLs and IDs. Keep raw requests private.
+- Run one job at a time. Exit 0 means clear, 2 means unresolved issues,
+  and 1 means execution failure. Forward alert transitions to your own
+  notifier. Persistent identical failures remain visible in the exit code.
+  `failure` signals a new or changed failure, `review` an incomplete check,
+  and `recovered` a passing check following a failure.

@@ -166,3 +166,67 @@ test('missing coverage stays unknown but observed earlier traffic is evidence', 
   assert.throws(() => audit([], {start:'2026-05-12'}))
   assert.throws(() => audit([], {}, {metricHeaders:[]}))
 })
+
+import { discoverWorks, ga4Views, checkPageView } from './index.mjs'
+
+const site = 'https://example.org'
+const work = { id: 'a', url: site + '/a/', published: true }
+const target = 'G-DEMO'
+const hit = { location: work.url, measurementId: target }
+const probeView = (views, previous, complete = true) => checkPageView({
+  date: '2026-05-01', work, measurementId: target, views, previous, complete
+})
+
+test('a published snapshot adds once and retains absent items', async () => {
+  const candidates = [work, { ...work, id: 'old', url: '/old/' },
+    { id: 'draft', url: '/draft/' }, { ...work, id: 'offsite', url: 'https://example.net' }]
+  const first = await discoverWorks({ site, candidates, resolve: () => '/a/' })
+  assert.deepEqual(first.added, ['a'])
+  assert.deepEqual(first.review, [{ id: 'offsite', reason: 'unresolved' }])
+  const again = await discoverWorks({ site, previous: first.works, candidates: [work] })
+  assert.deepEqual(again.added, [])
+  assert.deepEqual((await discoverWorks({ site, previous: first.works, candidates: [] })).works, first.works)
+})
+
+test('allowlisted modes stay distinct, tracking parameters and fragments disappear', async () => {
+  const candidates = ['x','y'].map(id => ({ id, published: true, url: '/a/?ref=secret&mode=' + id + '#section' }))
+  const r = await discoverWorks({ site, candidates, keys: ['mode'] })
+  assert.deepEqual(r.works.map(w => w.expected), [site+'/a/?mode=x',site+'/a/?mode=y'])
+  const bad = await discoverWorks({ site, candidates: [work], resolve: () => 'https://example.net/' })
+  assert.equal(bad.works.length, 0)
+  assert.equal(bad.review.length, 1)
+})
+
+test('GET and batched POST count only GA4 page views', () => {
+  const url = 'https://region1.google-analytics.com/g/collect?tid=G-DEMO&dl=' + encodeURIComponent(work.url)
+  assert.deepEqual(ga4Views(url + '&en=page_view'), [hit])
+  assert.deepEqual(ga4Views(url, 'en=page_view\nen=scroll\nen=page_view'), [hit,hit])
+  assert.deepEqual(ga4Views('https://notgoogle-analytics.com/g/collect?en=page_view'), [])
+})
+
+test('alerts distinguish duplicate sends, wrong destination, mismatch and missing', () => {
+  const other = { ...hit, measurementId: 'G-OTHER' }
+  assert.equal(probeView([hit,other]).reason,'ok')
+  assert.equal(probeView([other]).reason,'wrong-destination')
+  assert.equal(probeView([{...hit,location:site}]).reason,'wrong-location')
+  assert.equal(probeView([]).reason,'missing')
+  const twice = probeView([hit,hit],probeView([hit]))
+  assert.equal(twice.reason,'duplicate')
+  assert.equal(twice.possibleRegression,true)
+  assert.equal(twice.alert,'failure')
+  assert.equal(probeView([hit,hit],twice).alert,null)
+  const uncertain = probeView([],twice,false)
+  assert.equal(uncertain.status,'review')
+  assert.equal(probeView([hit],uncertain).alert,'recovered')
+  assert.equal(probeView([hit],probeView([hit])).alert,null)
+})
+
+test('redirects require an allowed origin and URL changes require review', async () => {
+  const entry = { ...work, expected: 'https://works.example.org/landing/' }
+  const opts = { site, origins: ['https://works.example.org'], candidates: [entry] }
+  const { works } = await discoverWorks(opts)
+  assert.equal(works[0].expected, entry.expected)
+  const next = await discoverWorks({ ...opts, previous: works, candidates: [{ ...entry, url: '/new/' }] })
+  assert.deepEqual(next.review, [{ id: 'a', reason: 'changed-url' }])
+  assert.equal(next.works[0].url,work.url)
+})
