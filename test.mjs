@@ -126,3 +126,43 @@ test('missing, stale and inconclusive observations need review', () => {
 test('all observed surfaces passed', () => {
   assert.equal(stillBroken({...issue,checks:[{...sampleProbe,pass:true}]}).status,'not-reproduced')
 })
+
+import { checkFirstAccess } from './index.mjs'
+
+const gaRow = (path, date, views = '1') => ({
+  dimensionValues: [{value:path}, {value:date}], metricValues: [{value:views}]
+})
+const audit = (rows, config = {}, extra = {}) => checkFirstAccess({
+  id:'sample', paths:['/demo/', '/old/'], published:'2026-05-03',
+  start:'2026-05-01', end:'2026-05-10', checked:'2026-05-11',
+  report:{ dimensionHeaders:[{name:'pagePath'}, {name:'date'}],
+    metricHeaders:[{name:'screenPageViews'}], rows, ...extra }, ...config
+})
+
+test('earliest positive GA4 view across exact paths in the window', () => {
+  const r = audit([gaRow('/demo/', '20260505'), gaRow('/demo/help/', '20260501'),
+    gaRow('/old/', '20260502'), gaRow('/demo/', '20260501', '0'), gaRow('/demo/', '20260430')])
+  assert.deepEqual([r.first,r.matchedPath,r.status],['2026-05-02','/old/','reproduced'])
+})
+test('gaps, missing dates, partial exports and window edges need review', () => {
+  const rows = [gaRow('/demo/', '20260503')]
+  assert.equal(audit(rows).status,'not-reproduced')
+  for (const r of [audit([]),audit(rows,{published:null}),audit(rows,{}, {rowCount:2}),
+    audit(rows,{start:'2026-05-03'}),audit(rows,{published:'2026-05-02'})])
+    assert.equal(r.status,'review')
+  assert.throws(()=>audit([gaRow('/demo/', '20260230')]))
+})
+test('keep variants separate and ignore only selected query parameters', () => {
+  const config = {paths:['/toy/?mode=run'],ignoreParams:['lang']}
+  assert.throws(()=>audit([],config))
+  const r = audit([gaRow('/toy/?mode=jump','20260502'),gaRow('/toy/?lang=en&mode=run','20260503')],
+    config,{dimensionHeaders:[{name:'pagePathPlusQueryString'},{name:'date'}]})
+  assert.equal(r.reason,'same-day')
+})
+
+test('missing coverage stays unknown but observed earlier traffic is evidence', () => {
+  assert.equal(audit([], {}, {incomplete:true}).reason,'incomplete')
+  assert.equal(audit([gaRow('/demo/', '20260502')], {}, {rowCount:12}).status,'reproduced')
+  assert.throws(() => audit([], {start:'2026-05-12'}))
+  assert.throws(() => audit([], {}, {metricHeaders:[]}))
+})

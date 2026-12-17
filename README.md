@@ -147,3 +147,41 @@ Mark initial imports with baseline:true. A failure wins over incomplete
 coverage. Missing evidence returns review. All passing returns not-reproduced
 for the tested scope only. Supply previous:'not-reproduced' for a comparable
 prior run to flag possible regressions. Commit dates alone never prove a fix.
+
+### Check first access with StillBroken
+
+Compare a recorded publication day with the earliest positive page view
+in a GA4 Data API report. Run locally on a report filtered to one hostname.
+The function makes no network requests and needs no credentials.
+
+```js
+import { checkFirstAccess } from './index.mjs'
+const report = {
+  dimensionHeaders: [{name:'date'}, {name:'pagePath'}],
+  metricHeaders: [{name:'screenPageViews'}],
+  rows: [{
+    dimensionValues: [{value:'20260502'}, {value:'/old/'}],
+    metricValues: [{value:'3'}]
+  }]
+}
+const result = checkFirstAccess({
+  id: 'demo', paths: ['/demo/', '/old/'], published: '2026-05-03',
+  start: '2026-05-01', end: '2026-05-10', checked: '2026-05-11', report
+})
+console.log(result.status, result.reason, result.first)
+// reproduced earlier 2026-05-02
+```
+
+Request daily rows in the property's calendar timezone. Set start and end to
+the included range. Combine all pages of a single report before checking.
+Use `report.incomplete = true` for known collection gaps. Use
+`pagePathPlusQueryString` for distinct modes and optionally pass
+`ignoreParams: ['lang']`. Only include aliases that identify the same work.
+Keep raw reports private, since URLs can contain sensitive query values.
+
+An earlier view flags a discrepancy for investigation. A same-day match
+passes within the observed range. Missing evidence, later traffic and a
+window starting on or after publication require review. A view can reflect
+testing, an older work at the same URL or a tracking change. Verify release
+records before editing any date. Use `first` as the earliest observed day
+within the supplied rows.
