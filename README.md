@@ -104,6 +104,49 @@ Missing approval returns `review`. The function does not fetch assets or establi
 Additional issues include `credit-missing`, `credit-mismatch`, `credit-hidden`, `source`,
 `photo-link`, `bytes`, `count` and `unexpected-photo`. Supply the measured count to detect duplicates.
 
+### ShowCheck comment cards / コメントとサムネイルの照合
+
+Build one expected card from a comment and its parent item in your CMS. Independently
+read the displayed card from a browser. This example catches a review whose thumbnail
+and link were both copied from another venue.
+
+```js
+import { checkCommentCard } from './index.mjs'
+
+const result = checkCommentCard({
+  id: 'review-7', surface: 'latest@390',
+  expected: {
+    body: 'Loved the encore!', allowedIds: ['hall-a.jpg', 'hall-a.webp'],
+    target: 'https://example.org/a/', discussion: 'https://example.org/a/#reply-7'
+  },
+  observed: {
+    body: 'Loved the encore!', visible: true,
+    imageId: 'hall-b.jpg', count: 1, loaded: true, imageVisible: true,
+    thumbnailLink: 'https://example.org/b/', target: 'https://example.org/a/',
+    discussion: 'https://example.org/a/#reply-7'
+  }
+})
+console.log(result.issues) // ['not-allowed', 'thumbnail-link']
+```
+
+- Use the actual excerpt for each surface. NFC and whitespace are normalized. Add
+  `date` and `title` on both sides to distinguish similar entries. For identical excerpts,
+  also match the row by a stable comment ID or a unique discussion URL.
+- Pass absolute URLs including query strings and anchors. The thumbnail and title
+  should open `target`; the comment should open `discussion`. Resolve redirects or
+  verify HTTP responses separately if needed. The function performs no I/O.
+- For file integrity, pass `digest` on both sides for the same rendition.
+  Set `allowedIds: null` for an intentional text-only entry with `count: 0`.
+  Optionally supply its `badge` text on both sides. Unknown policy returns `review`.
+- Iterate over expected rows, leaving `observed` undefined for a missing row.
+  Check total row counts separately. Results contain only `id`, `surface` and
+  `issues`; use opaque IDs to keep personal data out of logs.
+
+コメントの親記事や商品を台帳から引き、実際に表示された本文・画像・リンク先と比較します。
+記事一覧とトップで抜粋の長さが異なる場合は、それぞれに合わせて期待値を作ります。
+画像とリンクが一緒に入れ替わっても検出できるよう、画面のリンク先を期待値の取得元に使わないでください。
+定期実行、ブラウザ操作、通知はサイト側で設定します。
+
 ### ShowCheck card sync / 集合絵の自動更新
 
 A character got a new face, but the gallery still showed the old one. The same problem appears when a podcast changes its guest photos. Use one recipe per work and run `syncCard` from your release hook.

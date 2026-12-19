@@ -74,3 +74,43 @@ export function checkPhotoCredit({ id, surface, expected, observed = {} } = {}) 
   }
   return result
 }
+
+// The trusted card comes from the comment's parent record, never the displayed link.
+export function checkCommentCard({ id, surface, expected, observed } = {}) {
+  const text = value => typeof value === 'string' ? value.normalize('NFC').trim().replace(/\s+/gu, ' ') : ''
+  const issues = []
+  const result = { id, surface, issues }
+  const ids = expected?.allowedIds
+  if (!text(expected?.body) || !webURL(expected?.target) || !webURL(expected?.discussion) ||
+      (ids !== null && (!Array.isArray(ids) || !ids.length || !ids.every(value => text(value)))) ||
+      ['date', 'title', 'badge', 'digest'].some(k => k in expected && !text(expected[k])) ||
+      (ids === null && expected.digest !== undefined)) {
+    issues.push('review')
+    return result
+  }
+  if (!observed) {
+    issues.push('row-missing')
+    return result
+  }
+  if (text(observed.body) !== text(expected.body) ||
+      (expected.date !== undefined && observed.date !== expected.date)) issues.push('comment')
+  if (expected.title !== undefined && text(observed.title) !== text(expected.title)) issues.push('title')
+  if (observed.visible !== true) issues.push(observed.visible === false ? 'hidden-row' : 'unchecked')
+  if (observed.target !== expected.target) issues.push('target')
+  if (observed.discussion !== expected.discussion) issues.push('discussion')
+  if (ids === null) {
+    if (observed.count !== 0 || observed.imageId || observed.loaded || observed.imageVisible ||
+        (expected.badge !== undefined && text(observed.badge) !== text(expected.badge))) {
+      issues.push('unexpected-thumbnail')
+    }
+  } else {
+    const image = showCheck({ id, surface, allowedIds: ids, imageId: observed.imageId,
+      loaded: observed.loaded, visible: observed.imageVisible })
+    for (const issue of image.issues) if (!issues.includes(issue)) issues.push(issue)
+    if (observed.count !== 1) issues.push('count')
+    if (expected.digest !== undefined && observed.digest !== expected.digest) issues.push('image-bytes')
+  }
+  if ((ids !== null || observed.thumbnailLink !== undefined) &&
+      observed.thumbnailLink !== expected.target) issues.push('thumbnail-link')
+  return result
+}

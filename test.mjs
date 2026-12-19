@@ -259,3 +259,48 @@ test('no photo is separate from unknown approval and unknown observation', () =>
   assert.deepEqual(empty(seen), ['unexpected-photo'])
   assert.deepEqual(empty({ count: 0, credit: 'Old' }), ['unexpected-photo'])
 })
+
+import { checkCommentCard } from './index.mjs'
+
+const reviewCard = {
+  body: 'Loved the encore!', title: 'Hall A', date: '2026-01-01',
+  target: 'https://example.org/a/', discussion: 'https://example.org/a/#reply-7',
+  allowedIds: ['a.jpg', 'a.webp'], digest: 'abc'
+}
+const rendered = {
+  body: 'Loved the encore!', title: 'Hall A', date: '2026-01-01',
+  target: reviewCard.target, thumbnailLink: reviewCard.target, discussion: reviewCard.discussion,
+  imageId: 'a.webp', count: 1, visible: true, imageVisible: true, loaded: true, digest: 'abc'
+}
+function compareReview(patch, expected = reviewCard) {
+  return checkCommentCard({id: '7', surface: 'feed', expected, observed: {...rendered,...patch}})
+}
+
+test('comment excerpts accept whitespace and approved image variants without logging content', () => {
+  assert.deepEqual(compareReview({body: 'Loved  the\nencore!'}), {id:'7',surface:'feed',issues:[]})
+  assert.deepEqual(compareReview({imageId:'a.jpg'}).issues, [])
+})
+test('moving both thumbnail and links to a different parent still fails', () => {
+  const target = 'https://example.org/b/'
+  const issues = compareReview({imageId:'b.jpg',target,thumbnailLink:target,discussion:target+'#reply-7'}).issues
+  assert.deepEqual(new Set(issues),new Set(['not-allowed','target','thumbnail-link','discussion']))
+})
+test('comment identity, image integrity and individual destinations are checked separately', () => {
+  for (const [patch, issue] of [
+    [{body:'Other'},'comment'], [{date:'yesterday'},'comment'], [{title:'Hall B'},'title'],
+    [{discussion:reviewCard.target+'#reply-8'},'discussion'], [{thumbnailLink:''},'thumbnail-link'],
+    [{target:''},'target'], [{count:2},'count'], [{loaded:false},'load-error'],
+    [{imageVisible:false},'hidden'], [{visible:false},'hidden-row'], [{digest:'old'},'image-bytes'],
+    [{imageId:''},'missing'], [{visible:undefined},'unchecked']
+  ]) assert.deepEqual(compareReview(patch).issues,[issue])
+})
+test('an absent row, missing policy and intentional text-only card are distinct', () => {
+  assert.deepEqual(checkCommentCard({expected:reviewCard}).issues,['row-missing'])
+  for (const allowedIds of [undefined,[],['']])
+    assert.deepEqual(compareReview({}, {...reviewCard,allowedIds}).issues,['review'])
+  const expected={body:reviewCard.body, target:reviewCard.target, discussion:reviewCard.discussion, allowedIds:null,badge:'Venue'}
+  const plain={count:0,imageId:'',loaded:false,imageVisible:false,badge:'Venue'}
+  assert.deepEqual(compareReview(plain,expected).issues,[])
+  assert.deepEqual(compareReview({...plain,imageId:'old.jpg'},expected).issues,['unexpected-thumbnail'])
+  assert.deepEqual(compareReview({...plain,badge:'Article'},expected).issues,['unexpected-thumbnail'])
+})
