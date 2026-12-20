@@ -407,6 +407,7 @@ and switch releases atomically. If the activation check fails, restore the previ
 
 GitHubの更新を検出し、候補版で全作品を検査します。全件合格したときだけ
 配信先を切り替え、反映直後の確認に失敗した場合は直前の版に戻します。
+[未検査分の再試行と失敗・復旧通知](rollout/README.md)も設定できます。
 
 ```sh
 python3 -B rollout/test_rollout.py

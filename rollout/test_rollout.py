@@ -135,6 +135,117 @@ print(json.dumps(dict(revision=os.environ['SB_REVISION'],
         with self.assertRaisesRegex(ValueError, 'unsafe file'):
             self.job.run()
 
+    def test_retry_only_missing_after_two_incomplete_attempts(self):
+        ids = [str(i) for i in range(119)]
+        self.config.update(targets=ids, retryDelays=[5, 15, 30, 60])
+        self.config['verify'] = python("""import os, json
+from pathlib import Path
+log = Path(os.environ['SB_CURRENT']).parent / 'calls'
+ids = json.loads(os.environ['SB_TARGETS'])
+assert len(json.loads(os.environ['SB_ALL_TARGETS'])) == 119
+attempt = len(log.read_text().splitlines()) if log.exists() else 0
+with log.open('a') as f: print(json.dumps(ids), file=f)
+checked = ids[:108] if attempt == 0 else [] if attempt == 1 else ids
+print(json.dumps(dict(revision=os.environ['SB_REVISION'],
+ checks=[{'id': i, 'pass': True} for i in checked])))""")
+        with patch('rollout.time.sleep') as sleep:
+            result = Rollout(self.config, self.state).run()
+        self.assertEqual(result['checked'], 119)
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [5, 15])
+        calls = (self.state / 'calls').read_text().splitlines()
+        self.assertEqual(list(map(json.loads, calls)), [ids, ids[108:], ids[108:]])
+
+    def test_retries_cannot_overwrite_a_result_or_mask_failure(self):
+        self.config['retryDelays'] = [0, 0]
+        job = Rollout(self.config, self.state)
+        old = job.run()['active']
+        revision = self.commit('v2')
+        for key, passed, sha, count in [('a', False, revision, 1), ('a', None, revision, 1),
+                                        ('foreign', True, revision, 1), ('a', True, self.first, 1),
+                                        ('a', True, revision, 2), (None, None, revision, 3)]:
+            checks = [] if key is None else [dict(id=key, **{'pass': passed})]
+            self.config['verify'] = python('print(' + repr(json.dumps(
+                dict(revision=sha, checks=checks))) + ')')
+            with patch.object(job, 'hook', wraps=job.hook) as hook:
+                with self.assertRaises(ValueError):
+                    job.run()
+                self.assertEqual(sum(c.args[0] == 'verify' for c in hook.call_args_list), count)
+            self.assertEqual(job.active(), old)
+
+    def test_outbox_survives_restarts_and_delivers_recovery_after_rollback(self):
+        self.config['notify'] = python("""import os, json, sys
+from pathlib import Path
+event = json.loads(os.environ['SB_EVENT'])
+event['live'] = Path('current/app.js').read_text()
+with open('events','a') as f: print(json.dumps(event), file=f)
+sys.exit(int(Path('offline').exists()))""")
+        def poll():
+            return Rollout(self.config, self.state).run()
+        poll()
+        events = self.state / 'events'
+        self.assertFalse(events.exists())
+        bad = self.commit('v2')
+        health = self.config['health']
+        self.config['health'] = python('raise SystemExit(1)')
+        offline = self.state / 'offline'
+        offline.touch()
+        with patch('sys.stderr'), self.assertRaises(RuntimeError):
+            poll()
+        offline.unlink()
+        for _ in range(2):
+            with self.assertRaises(RuntimeError):
+                poll()
+        self.config['health'] = health
+        offline.touch()
+        with self.assertRaises(RuntimeError):
+            poll()
+        offline.unlink()
+        self.assertEqual(poll()['status'], 'unchanged')
+        poll()
+        rows = list(map(json.loads, events.read_text().splitlines()))
+        self.assertEqual([r['event'] for r in rows], ['failure']*2 + ['recovery']*2)
+        self.assertEqual([r['live'] for r in rows], ['v1', 'v1', 'v2', 'v2'])
+        self.assertEqual(rows[0], rows[1])
+        self.assertEqual(rows[2], rows[3])
+        self.assertNotEqual(rows[0]['id'], rows[2]['id'])
+        self.assertEqual(rows[2]['previous'], dict(phase='health', revision=bad))
+        self.assertEqual(json.loads((self.state/'notifications.json').read_text())['queue'], [])
+
+    def test_failed_recheck_cannot_recover_by_skipping(self):
+        self.config['notify'] = python("pass")
+        self.config['verify'] = python("""import json, os
+from pathlib import Path
+ok = not (Path(os.environ['SB_CURRENT']).parent / 'broken').exists()
+print(json.dumps(dict(revision=os.environ['SB_REVISION'],
+ checks=[{'id': key, 'pass': ok} for key in json.loads(os.environ['SB_TARGETS'])])))""")
+        job = Rollout(self.config, self.state)
+        job.run()
+        marker = self.state / 'broken'
+        marker.touch()
+        for force in (True, False):
+            with self.assertRaises(ValueError):
+                job.run(force)
+        marker.unlink()
+        self.assertEqual(job.run()['status'], 'activated')
+
+    def test_mail_preview(self):
+        hook = Path(__file__).with_name('notify-mail.py')
+        for event, subject in [('failure', 'failed'), ('recovery', 'recovered')]:
+            payload = dict(event=event, id='test-id', phase='verify' if event=='failure' else None,
+                           revision=None, previous=dict(phase='verify'))
+            email = subprocess.check_output(
+                [sys.executable, hook, '--preview', 'ops@example.org'],
+                env={'SB_EVENT': json.dumps(payload)}, text=True)
+            self.assertIn('Subject: [StillBroken] Rollout ' + subject, email)
+            self.assertIn('Failed stage: verify', email)
+            self.assertIn('X-StillBroken-Event: test-id', email)
+
+    def test_bad_options(self):
+        for changes in [dict(retryDelays=[True]), dict(retryDelays=[-1]),
+                        dict(retryDelays='soon'), dict(notify='mail'), dict(notify=[])]:
+            with self.assertRaises(ValueError):
+                Rollout({**self.config, **changes}, self.state)
+
 
 if __name__ == '__main__':
     unittest.main()

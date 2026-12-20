@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 
 
 def require(condition, message):
@@ -67,7 +68,14 @@ class Rollout:
                         for p in name.split('/')), 'Unsafe file name')
         self.ids = config['targets']
         require(unique_strings(self.ids), 'Expected distinct target IDs')
-        for key in ('test', 'verify', 'health'):
+        self.delays = config.get('retryDelays', [])
+        require(isinstance(self.delays, list) and len(self.delays) <= 10
+                and all(type(d) is int and 0 <= d <= 3600 for d in self.delays),
+                'Expected up to ten retry delays in seconds (0–3600)')
+        hooks = ['test', 'verify', 'health']
+        if 'notify' in config:
+            hooks.append('notify')
+        for key in hooks:
             args = config[key]
             require(isinstance(args, list) and args and all(isinstance(a, str) and a for a in args),
                     f'Expected an argument array for {key}')
@@ -132,71 +140,124 @@ class Rollout:
                 files.add(item.relative_to(path).as_posix())
         return files == set(blobs) and all((path / key).read_bytes() == data for key, data in blobs.items())
 
-    def hook(self, name, folder):
+    def hook(self, name, folder, targets=None):
         self.phase = name
-        env = dict(os.environ, SB_REVISION=self.sha, SB_TARGETS=json.dumps(self.ids),
+        env = dict(os.environ, SB_REVISION=self.sha, SB_ALL_TARGETS=json.dumps(self.ids),
+                   SB_TARGETS=json.dumps(self.ids if targets is None else targets),
                    SB_RELEASE=str(folder), SB_CURRENT=str(self.current))
         return command(self.config[name], folder, env, self.timeout)
 
     def validate(self, folder, blobs):
         self.hook('test', folder)
-        report = json.loads(self.hook('verify', folder))
-        require(report['revision'] == self.sha, 'Stale verification')
-        results = report['checks']
-        require(isinstance(results, list) and len(results) == len(self.ids)
-                and {r['id'] for r in results} == set(self.ids), 'Incomplete verification')
-        require(all(r['pass'] is True for r in results), 'Target failed or unverified')
-        require(self.intact(folder, blobs), 'Release changed during verification')
+        remaining = self.ids.copy()
+        for delay in [0, *self.delays]:
+            if delay:
+                time.sleep(delay)
+            report = json.loads(self.hook('verify', folder, remaining))
+            require(report['revision'] == self.sha, 'Stale verification')
+            results = report['checks']
+            require(isinstance(results, list), 'Invalid verification')
+            pending = set(remaining)
+            for row in results:
+                require(isinstance(row, dict) and row.get('id') in pending,
+                        'Duplicate or unexpected target')
+                require(row.get('pass') is True, 'Target failed or unverified')
+                pending.remove(row['id'])
+            require(self.intact(folder, blobs), 'Release changed during verification')
+            remaining = [key for key in remaining if key in pending]
+            if not remaining:
+                return
+        raise ValueError(f'Incomplete verification: {len(remaining)} missing: {remaining[:10]}')
+
+    def notify(self, failed):
+        # Called under the rollout lock, after any rollback. Persist before
+        # delivery and acknowledge each event separately, in incident order.
+        path = self.root / 'notifications.json'
+        state = json.loads(path.read_text()) if path.exists() else dict(incident=None, queue=[])
+        incident = dict(revision=self.sha, phase=self.phase) if failed else None
+        if incident != state['incident']:
+            event = dict(id=uuid.uuid4().hex, event='failure' if failed else 'recovery',
+                         revision=self.sha, phase=self.phase if failed else None,
+                         previous=state['incident'], time=int(time.time()))
+            state['incident'] = incident
+            state['queue'].append(event)
+            atomic_json(path, state)
+        while state['queue']:
+            event = state['queue'][0]
+            env = dict(os.environ, SB_EVENT=json.dumps(event))
+            command(self.config['notify'], self.root, env, self.timeout)
+            state['queue'].pop(0)
+            atomic_json(path, state)
 
     def run(self, force=False):
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         with (self.root / 'lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            self.phase = 'recovery'
-            self.recover()
-            self.phase = 'fetch'
-            if not (self.root / 'source.git').exists():
-                self.git('init', '--bare', '--quiet')
-            self.git('check-ref-format', self.branch)
-            old = self.active()
-            self.sha = self.head()
-            self.git('fetch', '--quiet', '--no-tags', self.remote, self.branch)
-            require(self.git('rev-parse', 'FETCH_HEAD').decode().strip() == self.sha, 'Branch moved')
-            if old:
-                self.git('merge-base', '--is-ancestor', old.split('/')[1][:40], self.sha)
-            self.git('update-ref', 'refs/rollout/observed', self.sha)
-            blobs = self.blobs(self.sha)
-            receipt = self.root / 'verified.json'
-            verified = json.loads(receipt.read_text()) if receipt.exists() else {}
-            if (old and not force and verified == {'active': old, 'policy': self.policy}
-                    and self.intact(self.current, blobs)):
-                return {'status': 'unchanged', 'active': old, 'head': self.sha}
-            releases = self.root / 'releases'
-            releases.mkdir(exist_ok=True)
-            folder = Path(tempfile.mkdtemp(prefix=self.sha + '-', dir=releases))
-            new = folder.relative_to(self.root).as_posix()
+            self.sha = None
             try:
-                for name, data in blobs.items():
-                    dest = folder / name
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    dest.write_bytes(data)
-                self.validate(folder, blobs)
-                self.phase = 'lease'
-                require(self.head() == self.sha and self.active() == old, 'Revision changed during verification')
-                self.phase = 'activation'
-                atomic_json(self.pending, {'old': old, 'new': new})
-                self.switch(new)
-                self.hook('health', self.current)
-                require(self.active() == new and self.intact(folder, blobs), 'Active release changed')
-                atomic_json(receipt, {'active': new, 'policy': self.policy})
-                self.pending.unlink()
-            except BaseException:
-                self.recover()
-                if self.active() != new:
-                    shutil.rmtree(folder)
+                result = self._run_locked(force)
+            except Exception:
+                if 'notify' in self.config:
+                    try:
+                        self.notify(True)
+                    except Exception as error:
+                        print(f'Failure notification pending: {error}', file=sys.stderr)
                 raise
-            return {'status': 'activated', 'active': new, 'previous': old,
-                    'revision': self.sha, 'checked': len(self.ids), 'time': int(time.time())}
+            if 'notify' in self.config:
+                self.phase = 'notify'
+                self.notify(False)
+            return result
+
+    def _run_locked(self, force):
+        self.phase = 'recovery'
+        self.recover()
+        self.phase = 'fetch'
+        if not (self.root / 'source.git').exists():
+            self.git('init', '--bare', '--quiet')
+        self.git('check-ref-format', self.branch)
+        old = self.active()
+        self.sha = self.head()
+        self.git('fetch', '--quiet', '--no-tags', self.remote, self.branch)
+        require(self.git('rev-parse', 'FETCH_HEAD').decode().strip() == self.sha, 'Branch moved')
+        if old:
+            self.git('merge-base', '--is-ancestor', old.split('/')[1][:40], self.sha)
+        self.git('update-ref', 'refs/rollout/observed', self.sha)
+        blobs = self.blobs(self.sha)
+        receipt = self.root / 'verified.json'
+        verified = json.loads(receipt.read_text()) if receipt.exists() else {}
+        # A failed --recheck must pass again before reporting recovery.
+        alerts = self.root / 'notifications.json'
+        if 'notify' in self.config and alerts.exists():
+            force = force or bool(json.loads(alerts.read_text())['incident'])
+        if (old and not force and verified == {'active': old, 'policy': self.policy}
+                and self.intact(self.current, blobs)):
+            return {'status': 'unchanged', 'active': old, 'head': self.sha}
+        releases = self.root / 'releases'
+        releases.mkdir(exist_ok=True)
+        folder = Path(tempfile.mkdtemp(prefix=self.sha + '-', dir=releases))
+        new = folder.relative_to(self.root).as_posix()
+        try:
+            for name, data in blobs.items():
+                dest = folder / name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(data)
+            self.validate(folder, blobs)
+            self.phase = 'lease'
+            require(self.head() == self.sha and self.active() == old, 'Revision changed during verification')
+            self.phase = 'activation'
+            atomic_json(self.pending, {'old': old, 'new': new})
+            self.switch(new)
+            self.hook('health', self.current)
+            require(self.active() == new and self.intact(folder, blobs), 'Active release changed')
+            atomic_json(receipt, {'active': new, 'policy': self.policy})
+            self.pending.unlink()
+        except BaseException:
+            self.recover()
+            if self.active() != new:
+                shutil.rmtree(folder)
+            raise
+        return {'status': 'activated', 'active': new, 'previous': old,
+                'revision': self.sha, 'checked': len(self.ids), 'time': int(time.time())}
 
 
 def main():

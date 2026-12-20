@@ -2,7 +2,7 @@
 
 サイトごとに検査対象と配信ファイルを選ぶ、小さな更新ツールです。
 Python 3.9以降、Git、シンボリックリンクとファイルロックを使えるPOSIX環境が必要です。
-1回の実行で1回確認します。サーバーで定期実行すれば、開発用PCの起動は不要です。
+1回の実行でブランチを照合します。サーバーで定期実行すれば、開発用PCの起動は不要です。
 
 1. 信頼できるGitHubリポジトリのブランチを取得し、指定ファイルだけを候補版にコピーします。
 2. テストを実行し、候補版で対象一覧の全件を再検査します。未確認、重複、欠落、別のコミットの結果は不合格です。
@@ -69,6 +69,60 @@ Git, Python and your hook executables. Example cron entry:
 */15 * * * * cd /srv/checks && /usr/bin/python3 rollout/rollout.py deployment.json /srv/checks/state
 ```
 
+## Retry missing targets / 未検査分だけの再試行
+
+Add these optional fields to the deployment object. Omit either to disable it.
+Use the mail example only after configuring local sendmail and replacing the
+recipient. No credentials or site-specific mail settings are bundled.
+
+```json
+{
+  "retryDelays": [5, 15, 30, 60],
+  "notify": ["python3", "/srv/checks/rollout/notify-mail.py", "ops@example.org"]
+}
+```
+
+初回に119件のうち108件を検査できたら、次は残り11件だけを検査します。
+上の設定では、未検査分が残る間だけ5秒、15秒、30秒、60秒と順に待ちます。
+判定済みの不合格は再試行で上書きしません。期限内に全件が合格しなければ切り替えません。
+
+- `retryDelays` defaults to `[]`. Give up to ten integer delays, each 0–3600 seconds.
+  Budget for one timeout per attempt plus delays. Results live only for this run.
+- On each attempt the verify command receives remaining IDs in `SB_TARGETS` and
+  the full snapshot in `SB_ALL_TARGETS`. Return exit code zero and the usual
+  report with just the **completed** checks. Omit an ID only when a check could
+  not finish. For example, return `"checks":[]` if Chromium cannot launch.
+  The included Playwright adapter does this automatically.
+- Explicit failure, unknown or repeated IDs, stale revisions, invalid reports,
+  nonzero hook exits and timeouts stop the rollout. A custom verifier must
+  catch transient interruption itself to return partial progress.
+
+## Failure and recovery notifications / 失敗・復旧通知
+
+同じ版・同じ工程の失敗は連続通知しません。復旧時は1回通知します。
+送信できなかった通知は非公開の状態ディレクトリに保存し、次回以降に古い順に再送します。
+通知が届いたか分からないまま処理が中断される場合に備え、受信側でもイベントIDで重複を防げます。
+
+The optional `notify` command runs under the lock in the private state directory,
+after rollback or successful completion. Read JSON from `SB_EVENT`. Here is a
+local preview that sends no mail.
+
+```sh
+SB_EVENT='{"event":"failure","id":"demo","revision":null,"phase":"verify","previous":null,"time":0}' \
+  python3 rollout/notify-mail.py --preview ops@example.org
+```
+
+A failure is identified by candidate revision (possibly null) and phase.
+A recovery has `event: "recovery"`, a null phase and the last incident in
+`previous`. The next successful poll after a failure revalidates the candidate
+even if the active files are unchanged. A first success sends nothing.
+
+Exit zero only after accepting delivery. A nonzero exit leaves the event in
+`notifications.json` and fails the command without undoing a successful
+activation. Delivery is at least once. Deduplicate by `id` if needed. The sample
+sets `X-StillBroken-Event` for that purpose. Configuration and lock acquisition
+errors occur before the notifier is available. Monitor the scheduler separately.
+
 ## Hook and recovery contract
 
 - The CLI accepts GitHub HTTPS URLs and absolute local Git paths. It expects
@@ -94,7 +148,7 @@ Git, Python and your hook executables. Example cron entry:
 
 - Successful runs print a JSON status of `activated` or `unchanged`.
   Errors return a nonzero exit code and a JSON error on stderr. Connect
-  those outputs to your own alert system. The tool sends no emails.
+  those outputs to your own alert system or configure the optional notification hook.
 - One lock covers each state directory. Keep that directory private and
   on a local filesystem. If the process is killed during activation, the
   next run restores the last confirmed link before polling. A failing
