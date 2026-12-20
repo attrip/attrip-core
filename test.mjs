@@ -304,3 +304,88 @@ test('an absent row, missing policy and intentional text-only card are distinct'
   assert.deepEqual(compareReview({...plain,imageId:'old.jpg'},expected).issues,['unexpected-thumbnail'])
   assert.deepEqual(compareReview({...plain,badge:'Article'},expected).issues,['unexpected-thumbnail'])
 })
+
+import { recordPhotoGrant, checkPhotoGrant, publishAndCheckPhotos } from './index.mjs'
+
+const grant = {
+  id: 'hall', imageId: 'stage-v1', revision: 1, evidenceId: 'private-record',
+  decision: 'allow', people: 'none', resize: true, translate: false,
+  credit: 'A. Lee', source: 'https://example.org/stage', digest: 'v1',
+  placements: [{ language: 'es', surface: 'detail' }, { language: 'fr', surface: 'map' }]
+}
+const slot = { id: 'hall', imageId: 'stage-v1', language: 'es', surface: 'detail',
+  present: true, resized: true, translated: false }
+const history = recordPhotoGrant([], grant)
+const livePhoto = { imageId: slot.imageId, count: 1, credit: grant.credit, source: grant.source,
+  loaded: true, visible: true, creditVisible: true, digest: 'v1' }
+
+test('photo permissions bind exact pairs, identity and operations', () => {
+  const problems = changes => checkPhotoGrant(history, { ...slot, ...changes }).issues
+  assert.deepEqual(problems({}), [])
+  assert.deepEqual(problems({ language: 'fr' }), ['scope'])
+  assert.deepEqual(problems({ surface: 'map' }), ['scope'])
+  assert.deepEqual(problems({ translated: true }), ['translation'])
+  assert.deepEqual(problems({ resized: undefined }), ['review'])
+  assert.deepEqual(problems({ imageId: 'stage-v2' }), ['unregistered'])
+  assert.deepEqual(problems({ id: 'another' }), ['unregistered'])
+  for (const [change, issue] of [[{ resize: false }, 'resize'], [{ people: 'unknown' }, 'consent'],
+    [{ decision: 'hold' }, 'hold']]) {
+    assert.deepEqual(checkPhotoGrant(recordPhotoGrant([], { ...grant, ...change }), slot).issues, [issue])
+  }
+})
+
+test('replacement revokes previous scope and rejects stale evidence', () => {
+  const revoke = { ...grant, evidenceId: 'withdrawal', decision: 'deny', revision: 2, placements: [] }
+  const next = recordPhotoGrant(history, revoke)
+  revoke.decision = 'allow'
+  assert.deepEqual(checkPhotoGrant(next, slot).issues, ['deny'])
+  assert.deepEqual(checkPhotoGrant(history, slot).issues, [])
+  assert.throws(() => recordPhotoGrant(next, grant), /revision/)
+  assert.throws(() => recordPhotoGrant(history, { ...grant, revision: 2 }), /evidence/)
+  assert.throws(() => recordPhotoGrant([], { ...grant, placements: [] }), /Invalid/)
+  assert.throws(() => checkPhotoGrant([...history, ...history], slot), /sequence/)
+})
+
+test('one forbidden placement blocks the entire release', async () => {
+  const report = await publishAndCheckPhotos({ history, slots: [slot, { ...slot, language: 'fr' }],
+    publish: assert.fail, observe: assert.fail })
+  assert.equal(report.published, false)
+  assert.equal(report.ok, false)
+  assert.deepEqual(report.checks[1].issues, ['scope'])
+})
+
+test('publish once then verify live photos and intentional absence without leaking evidence', async () => {
+  const absent = { ...slot, language: 'fr', present: false }
+  const slots = [{ ...slot, evidenceId: grant.evidenceId }, absent]
+  let runs = 0
+  const publish = inputs => {
+    assert.ok(!JSON.stringify(inputs).includes(grant.evidenceId))
+    runs++
+  }
+  const report = await publishAndCheckPhotos({ history, slots, publish, observe: input => {
+    assert.equal(runs, 1)
+    return input.present ? livePhoto : { count: 0 }
+  } })
+  assert.equal(report.ok, true)
+  assert.ok(!JSON.stringify(report).includes(grant.evidenceId))
+  const bad = await publishAndCheckPhotos({ history, slots, publish,
+    observe: () => ({ ...livePhoto, credit: 'Wrong', digest: 'old' }) })
+  assert.deepEqual(bad.checks.map(x => x.issues), [['credit-mismatch', 'bytes'], ['unexpected-photo']])
+  assert.equal(bad.ok, false)
+  assert.equal(bad.published, true)
+  const failed = await publishAndCheckPhotos({ history, slots, publish, observe: input => {
+    if (input.present) throw Error('private-record')
+    return {}
+  } })
+  assert.deepEqual(failed.checks.map(x => x.issues), [['observation-failed'], ['unchecked']])
+  await assert.rejects(publishAndCheckPhotos({ history, slots, publish: () => false, observe: assert.fail }))
+  await assert.rejects(publishAndCheckPhotos({ history, slots: [slot, slot], publish, observe: assert.fail }))
+})
+
+import { checkPublishedPhotos } from './index.mjs'
+
+test('read-only audit catches unregistered photos even on a live site', async () => {
+  const report = await checkPublishedPhotos({ history: [], slots: [slot], observe: () => livePhoto })
+  assert.equal(report.published, false)
+  assert.deepEqual(report.checks[0].issues, ['unregistered', 'unexpected-photo'])
+})

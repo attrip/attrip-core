@@ -114,3 +114,117 @@ export function checkCommentCard({ id, surface, expected, observed } = {}) {
       observed.thumbnailLink !== expected.target) issues.push('thumbnail-link')
   return result
 }
+
+const nonblank = value => typeof value === 'string' && value.trim().length > 0
+const samePhoto = (a, b) => a.id === b.id && a.imageId === b.imageId
+const validPlacement = p => nonblank(p?.language) && nonblank(p?.surface)
+const samePlacement = (a, b) => a.language === b.language && a.surface === b.surface
+
+// One complete replacement per revision. The history belongs in private storage.
+function validGrant(g) {
+  return nonblank(g?.id) && nonblank(g.imageId) && nonblank(g.evidenceId) &&
+    Number.isSafeInteger(g.revision) && g.revision > 0 &&
+    ['allow', 'hold', 'deny'].includes(g.decision) &&
+    ['clear', 'none', 'unknown'].includes(g.people) &&
+    typeof g.resize === 'boolean' && typeof g.translate === 'boolean' &&
+    (g.conditions === undefined || typeof g.conditions === 'string') &&
+    (g.decision !== 'allow' || (nonblank(g.credit) && nonblank(g.source) &&
+      (g.digest === undefined || nonblank(g.digest)))) &&
+    Array.isArray(g.placements) && (g.decision !== 'allow' || g.placements.length > 0) &&
+    Array.from(g.placements).every((p, i) => validPlacement(p) &&
+      !g.placements.slice(0, i).some(q => samePlacement(p, q)))
+}
+
+function latestGrant(history, photo) {
+  if (!Array.isArray(history)) throw new TypeError('Invalid photo history')
+  let latest
+  for (const grant of history) {
+    if (!validGrant(grant)) throw new TypeError('Invalid photo grant')
+    if (!samePhoto(grant, photo)) continue
+    if (grant.revision !== (latest?.revision ?? 0) + 1) throw new Error('Invalid revision sequence')
+    latest = grant
+  }
+  return latest
+}
+
+export function recordPhotoGrant(history, grant) {
+  if (!validGrant(grant)) throw new TypeError('Invalid photo grant')
+  const latest = latestGrant(history, grant)
+  if (grant.revision !== (latest?.revision ?? 0) + 1) throw new Error('Stale or skipped revision')
+  if (history.some(g => samePhoto(g, grant) && g.evidenceId === grant.evidenceId)) {
+    throw new Error('Repeated evidence')
+  }
+  return [...history, structuredClone(grant)]
+}
+
+// Each slot describes this specific photo. Absence must be observed explicitly.
+function photoPlan(history, slot) {
+  const { id, imageId, language, surface, present, resized, translated } = slot ?? {}
+  if (!nonblank(id) || !nonblank(imageId) || !validPlacement(slot) || typeof present !== 'boolean') {
+    throw new TypeError('Invalid photo slot')
+  }
+  const result = { id, imageId, language, surface, issues: [] }
+  if (!present) return { result, expected: null }
+  const grant = latestGrant(history, slot)
+  const issues = result.issues
+  if (!grant) issues.push('unregistered')
+  else if (grant.decision !== 'allow') issues.push(grant.decision)
+  else {
+    if (grant.people === 'unknown') issues.push('consent')
+    if (!grant.placements.some(p => samePlacement(p, slot))) issues.push('scope')
+    if (typeof resized !== 'boolean' || typeof translated !== 'boolean') issues.push('review')
+    if (resized && !grant.resize) issues.push('resize')
+    if (translated && !grant.translate) issues.push('translation')
+  }
+  if (issues.length) return { result }
+  const expected = { imageId, credit: grant.credit, source: grant.source }
+  if (grant.digest !== undefined) expected.digest = grant.digest
+  if (slot.photoLink !== undefined) {
+    if (!nonblank(slot.photoLink)) throw new TypeError('Invalid photo link')
+    expected.photoLink = slot.photoLink
+  }
+  return { result, expected }
+}
+
+export function checkPhotoGrant(history, slot) {
+  return photoPlan(history, slot).result
+}
+
+// The caller supplies the deployment and live browser adapters. Never pass
+// evidence IDs or private notes to either adapter or to the public report.
+export async function publishAndCheckPhotos(options) {
+  if (typeof options?.publish !== 'function') throw new TypeError('Provide publish')
+  return runPhotoChecks(options)
+}
+
+export async function checkPublishedPhotos({ history, slots, observe }) {
+  return runPhotoChecks({ history, slots, observe })
+}
+
+async function runPhotoChecks({ history, slots, publish, observe }) {
+  if (!Array.isArray(slots) || !slots.length ||
+      typeof observe !== 'function') {
+    throw new TypeError('Provide slots and observe')
+  }
+  const batch = Array.from(slots, slot => {
+    const { id, imageId, surface, language, present, resized, translated, photoLink } = slot
+    return { id, imageId, surface, language, present, resized, translated, photoLink }
+  })
+  if (batch.some((a, i) => batch.slice(0, i).some(b => samePhoto(a, b) && samePlacement(a, b)))) {
+    throw new TypeError('Duplicate photo slot')
+  }
+  const plans = Array.from(batch, slot => photoPlan(history, slot))
+  const checks = plans.map(p => p.result)
+  if (publish && checks.some(c => c.issues.length)) return { ok: false, published: false, checks }
+  if (publish && await publish(structuredClone(batch)) === false) throw new Error('Publication failed')
+  for (const [i, { result, expected }] of plans.entries()) {
+    try {
+      const observed = await observe(batch[i])
+      result.issues.push(...checkPhotoCredit({ ...result, expected: expected ?? null, observed }).issues)
+      if (observed?.count === undefined && !result.issues.includes('unchecked')) result.issues.push('unchecked')
+    } catch {
+      result.issues.push('observation-failed')
+    }
+  }
+  return { ok: checks.every(c => !c.issues.length), published: !!publish, checks }
+}

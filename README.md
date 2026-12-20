@@ -104,6 +104,80 @@ Missing approval returns `review`. The function does not fetch assets or establi
 Additional issues include `credit-missing`, `credit-mismatch`, `credit-hidden`, `source`,
 `photo-link`, `bytes`, `count` and `unexpected-photo`. Supply the measured count to detect duplicates.
 
+### ShowCheck photo permissions / 写真ごとの掲載許諾と公開後の検査
+
+A museum may allow a photo on a Spanish exhibit page and a French map.
+That does not imply permission on the Spanish map. Record each allowed
+language and placement **as a pair**. Give every replacement asset a new ID.
+
+スペイン語の展示ページとフランス語の地図で使える写真でも、スペイン語の地図で使えるとは限りません。
+写真ごとに言語と掲載面を組にして記録します。画像を差し替えるときは新しい画像IDを使います。
+
+The following example runs in memory. Replace the two callbacks with your
+deployment job and browser observations. Run it from the repository root.
+
+```js
+import { recordPhotoGrant, publishAndCheckPhotos, checkPublishedPhotos } from './index.mjs'
+
+const photo = { id: 'museum', imageId: 'fossil-v1' }
+const history = recordPhotoGrant([], {
+  ...photo, revision: 1, evidenceId: 'private-reply-1', decision: 'allow',
+  people: 'none', resize: true, translate: false,
+  credit: 'A. Lee', source: 'https://example.org/collection/7',
+  placements: [
+    { language: 'es', surface: 'exhibit' },
+    { language: 'fr', surface: 'map' }
+  ]
+})
+const slots = [
+  { ...photo, language: 'es', surface: 'exhibit', present: true, resized: true, translated: false },
+  { ...photo, language: 'es', surface: 'map', present: false }
+]
+
+// A fake site for this example only. Keep actual observations independent.
+const site = new Map()
+async function publish() {
+  site.set('es/exhibit', {
+    count: 1, imageId: 'fossil-v1', credit: 'A. Lee',
+    source: 'https://example.org/collection/7',
+    loaded: true, visible: true, creditVisible: true
+  })
+}
+async function observe({ language, surface }) {
+  return site.get(language + '/' + surface) ?? { count: 0 }
+}
+const result = await publishAndCheckPhotos({ history, slots, publish, observe })
+console.log(result.ok) // true
+site.set('es/map', site.get('es/exhibit'))
+const audit = await checkPublishedPhotos({ history, slots, observe })
+console.log(audit.checks[1].issues) // ['unexpected-photo']
+```
+
+- **Private history**. Store the returned array privately and atomically. Serialize writes.
+  Each revision replaces the previous scope for the same item and photo. Start at 1,
+  increment by one and use a distinct evidence ID. Use `hold` for uncertainty or
+  `deny` for withdrawal, with `placements: []`. For removal use `present: false`.
+  `people` is `none`, `clear` or `unknown`. Unknown consent blocks publication.
+- **Preflight**. `checkPhotoGrant(history, slot)` returns an issues array on the result.
+  Only supply reviewed decisions. Free-text `conditions` are private notes and are
+  not interpreted. Resolve any extra restrictions before setting `allow`.
+  The library does not read email, manage storage or infer consent.
+- **Deployment**. Include every relevant location, even where this photo must be absent.
+  One forbidden request blocks the batch. The publish callback must finish when the
+  release is live and throw or return false on failure. The observer checks each
+  supplied slot. Throw on a failed page load. Return `count: 0` only after checking
+  that this photo is absent. For multiple photos, count matches for each ID.
+  Optionally set `digest` on the grant and `photoLink` on the slot to verify both.
+- **Operations**. Fail the job or alert on exceptions or `!result.ok`.
+  `published` indicates that deployment completed during this call. A failed
+  live check does not roll back a deployment. Schedule `checkPublishedPhotos`
+  with the latest history to repeat the checks without publishing.
+
+返信の根拠は非公開で保存し、変更・撤回は次の版として追加します。条件が不明なら
+`hold` にします。公開前の判定で問題があれば公開処理は走りません。
+公開後の検査は指定した場所だけが対象です。非掲載の場所も指定し、取得失敗と
+写真なしを区別してください。通知や切り戻しは呼び出し側で行います。
+
 ### ShowCheck comment cards / コメントとサムネイルの照合
 
 Build one expected card from a comment and its parent item in your CMS. Independently
