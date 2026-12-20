@@ -190,3 +190,52 @@ revision. Explicitly label these messages as tests, include the ID on its
 own line and set `--failure` and `--recovery` to the two full test subjects
 before `--`. Do not point this at a hook that triggers operational actions.
 For offline tests run `python3 -B rollout/test_delivery.py`. No account needed.
+
+## Daily delivery checks
+
+Use a dedicated mailbox for the two synthetic messages and a separate
+operator address for missing-mail alerts. Disable outbound mail on the
+probe account if possible. Give the scheduler a private password file
+(mode 600) outside the repository and web root. One state directory
+per site and mailbox is required. Keep the state between runs.
+
+Example /etc/checks/mail.json for a host with local sendmail:
+
+```json
+{
+  "host": "imap.example.org",
+  "user": "probe@example.org",
+  "passwordFile": "/etc/checks/probe.secret",
+  "graceSeconds": 600,
+  "notify": ["/usr/bin/python3", "/srv/rollout/notify-mail.py", "probe@example.org"],
+  "alert": ["/usr/bin/python3", "/srv/rollout/alert-missing.py", "ops@example.org"]
+}
+```
+
+Keep daily_delivery.py, check_delivery.py and rollout.py together.
+Use trusted absolute hook paths. For custom senders follow the probe
+contract above and optionally set a JSON object named `subjects` with
+`failure` and `recovery` set to their full expected subjects.
+
+Example crontab (server local time, private log):
+
+```cron
+10,25,40 9 * * * umask 077; /usr/bin/python3 -B /srv/rollout/daily_delivery.py /etc/checks/mail.json /var/lib/checks/inbox >> /var/log/checks-mail.log 2>&1
+```
+
+- The first invocation each day submits both messages and checks INBOX.
+  Later runs reuse accepted IDs and check outstanding mail. A failed
+  submission is retried on the next run. Schedule at least one run after
+  the grace period following the last submission.
+- A successful read after the grace period with missing IDs invokes
+  the alert hook once for the group. It receives SB_MISSING as JSON
+  with day, stable id and a missing object mapping event names to IDs.
+  Return zero on acceptance. Failed alert commands can be retried.
+  Deduplicate on id if the receiver supports it. Prefer an independent
+  transport if the test sender itself may be down.
+- Status is pending, ok or alerted. No success or recovery alert is sent.
+  On a new local date the previous state is replaced. Check the log for
+  nonzero exits such as login errors, which do not prove missing mail.
+  A scheduler outage or a final run before the deadline can leave a day
+  unverified. This tests the probe inbox only. Configure retention separately.
+- Test offline with `python3 -B rollout/test_daily_delivery.py`.

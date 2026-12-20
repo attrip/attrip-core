@@ -41,23 +41,30 @@ def received(mail, token, expected):
     return False
 
 
-def probe(mail, notify, subjects, timeout, interval):
-    if len(set(subjects.values())) != 2 or not all(subjects.values()):
-        raise ValueError('Use distinct nonempty test subjects')
-    # Check access before generating any mail. Never pass mailbox credentials to hooks.
-    data(mail.select('INBOX', readonly=True))
+def submit(notify, accepted, save):
     env = {k: v for k, v in os.environ.items() if not k.startswith('SB_IMAP_')}
-    pending = {}
     with tempfile.TemporaryDirectory() as work:
         for kind in ('failure', 'recovery'):
+            if kind in accepted:
+                continue
             failed = kind == 'failure'
             token = uuid.uuid4().hex
             event = dict(id=token, probe=True, event=kind, revision=None,
                          phase='verify' if failed else None, time=int(time.time()),
                          previous=None if failed else dict(phase='verify', revision=None))
             command(notify, work, dict(env, SB_EVENT=json.dumps(event)), 30)
-            pending[kind] = token
+            accepted[kind] = token
+            save()
             print(json.dumps(dict(accepted=kind, id=token)), flush=True)
+
+
+def probe(mail, notify, subjects, timeout, interval):
+    if len(set(subjects.values())) != 2 or not all(subjects.values()):
+        raise ValueError('Use distinct nonempty test subjects')
+    # Check access before generating any mail. Never pass mailbox credentials to hooks.
+    data(mail.select('INBOX', readonly=True))
+    pending = {}
+    submit(notify, pending, lambda: None)
     end = time.monotonic() + timeout
     while pending:
         for kind, token in list(pending.items()):
