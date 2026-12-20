@@ -16,10 +16,13 @@ def main():
     failed = event['event'] == 'failure'
     message = EmailMessage()
     message['To'] = args.recipient
-    message['Subject'] = '[StillBroken] ' + ('Rollout failed' if failed else 'Rollout recovered')
+    test = event.get('probe') is True
+    prefix = '[StillBroken] ' + ('[TEST] ' if test else '')
+    message['Subject'] = prefix + ('Rollout failed' if failed else 'Rollout recovered')
     message['X-StillBroken-Event'] = event['id']
     phase = event['phase'] if failed else event['previous']['phase']
     message.set_content('\n'.join([
+        *(['Delivery test only. No action required.'] if test else []),
         'Revision: ' + (event['revision'] or 'unknown'),
         'Failed stage: ' + phase,
         'Event ID: ' + event['id'],

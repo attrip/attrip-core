@@ -158,3 +158,35 @@ errors occur before the notifier is available. Monitor the scheduler separately.
 - Rollback restores the symlink only. Use side-effect-free checks. For
   applications that cache code or run continuously, plan process reloads
   separately. To deploy a source fix, push a new commit or a Git revert.
+
+## Verify inbox delivery
+
+Run this separately from the deployment scheduler. Each invocation with
+`--send-test` submits two real synthetic messages (failure then recovery).
+It never changes the active release or the incident queue. Use a dedicated
+recipient with IMAP over TLS on port 993 and a configured local sendmail.
+Supply SB_IMAP_PASSWORD from a secret manager at runtime. Use an app password
+where supported. OAuth-only servers require a different reader.
+
+```sh
+export SB_IMAP_HOST=imap.example.org SB_IMAP_USER=ops@example.org
+# Inject SB_IMAP_PASSWORD into the environment before running.
+python3 -B rollout/check_delivery.py --send-test --timeout 120 --interval 5 \
+  -- python3 "$PWD/rollout/notify-mail.py" ops@example.org
+```
+
+The reader opens INBOX read-only before sending. Each JSON line reports
+`accepted` by the hook or `delivered` in INBOX with its unique ID.
+Success requires both exact test subjects and their respective IDs in
+plain-text bodies. Spam, archived mail and HTML-only messages do not count.
+Polling does not mark messages read or resend mail. A nonzero exit can mean
+partial delivery. Check the IDs before rerunning. The poll budget begins
+after submission. Each hook has a 30-second limit and IMAP uses a separate
+20-second socket timeout.
+
+For custom mail hooks, use absolute paths after `--`. The hook runs in a
+temporary directory with SB_EVENT containing `"probe": true` and a null
+revision. Explicitly label these messages as tests, include the ID on its
+own line and set `--failure` and `--recovery` to the two full test subjects
+before `--`. Do not point this at a hook that triggers operational actions.
+For offline tests run `python3 -B rollout/test_delivery.py`. No account needed.
