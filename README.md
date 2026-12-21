@@ -3,7 +3,7 @@ Review editorial metadata and keep shared images in sync across pages.
 
 下書きの確認と、一覧・トップ・SNSで使う画像の更新漏れをチェックします。
 
-[DidItWork](DIDITWORK.md) compares Git changes with weekday-matched GA4 counts. Gitの変更前後を同じ曜日で比較できます。[28日後の自動測定とメール通知](DIDITWORK.md#scheduled-reports)にも対応しています。
+[DidItWork](DIDITWORK.md) compares Git changes with weekday-matched GA4 counts. Gitの変更前後を同じ曜日で比較できます。[28日後の自動測定とメール通知](DIDITWORK.md#scheduled-reports)と[毎日のタイトル改善・自動復元](DIDITWORK.md#daily-title-experiments)にも対応しています。
 
 ## What guides us / 開発の原点
 

@@ -133,3 +133,110 @@ manual runs. Keep it scheduled to catch up after downtime.
   for example `{"series":{"views":{"2026-01-02":12,"2026-01-03":0}}}`.
   Include all measured dates for both windows. Omit unknown days or use null.
   Exit nonzero on errors. Commands execute with the cron user's permissions.
+
+## Daily title experiments
+
+毎日、記事候補から最大1件を選んでタイトルだけを変更します。変更前のタイトルと版を
+保存し、7日間の速報と28日間の結果を集計します。別の日に2回悪化を確認し、
+変更後の版がそのままなら元のタイトルへ戻します。公開後の確認と他者の編集の保護には
+サイト側の連携が必要です。対象記事と新タイトルの作り方はサイトごとに指定できます。
+
+### Try it locally
+
+Run from the repository root with Node 18+. The demo edits a temporary JSON
+record and advances a simulated clock. It needs no credentials or network.
+
+```sh
+node examples/daily-demo.mjs
+node --test diditwork-daily.test.mjs
+```
+
+Expect watching → preview → decline → restored. The example uses synchronous
+JavaScript callbacks. For cron, save a trusted configuration outside the web root
+and use absolute paths to the commands below.
+
+```json
+{
+  "stateDir": "/srv/editor/private/jobs",
+  "timeZone": "Asia/Tokyo",
+  "adapter": ["/srv/editor/site-adapter"],
+  "source": ["/usr/bin/node", "/opt/attrip-core/diditwork-google.mjs", "/srv/editor/google.json"],
+  "breaks": [],
+  "paused": false
+}
+```
+
+```sh
+node diditwork-daily.mjs /srv/editor/config.json --dry-run
+```
+
+By default only list, read and analytics run. Inspect the selected title and
+baseline, then test on staging before enabling the explicit live flag.
+Schedule after analytics refresh. This example uses the server clock.
+
+```cron
+5 7,13 * * * /usr/bin/node /opt/attrip-core/diditwork-daily.mjs /srv/editor/config.json --live
+```
+
+### Connecting a CMS
+
+Supply an executable adapter reading one JSON request on stdin and printing
+one JSON response on stdout. All requests include op and today. See
+[the local example](examples/daily-demo.mjs) for the four operations.
+
+- **list** returns an array of eligible public posts and proposed plain-text
+  titles. Limit this list to allowed posts. Exclude drafts, sensitive content,
+  locked posts and active experiments. Never take a proposed title directly
+  from untrusted search terms.
+- **read** receives id. Return title, url and revision. Use a nonempty string
+  revision that changes on any edit, including a change to publication status.
+- **replace** receives id, url, expectedRevision and title. Atomically check
+  the revision, canonical URL, public status and edit permissions at write time.
+  Change only the title, purge relevant caches and return a fresh revision
+  as `{"revision":"v43"}` or `{"conflict":true}` without writing. Use the same
+  operation for restore. A separate read followed by a blind update is unsafe.
+- **visible** receives id, url and title. Check the public heading and metadata
+  on the allowed host. Return `{"ok":true}` only on a match. Bound all network
+  calls. Each command invocation has a 120-second timeout.
+
+Example list response using last 28 days of metrics and revenue in JPY.
+
+```json
+[{
+  "id":"guide", "url":"https://example.org/city/", "revision":"v42",
+  "updated":"2025-01-01", "title":"City guide",
+  "newTitle":"City guide with a walking map",
+  "impressions":1200, "clicks":8, "views":90, "revenue":12
+}]
+```
+
+Priority is the gap to 2% CTR times (revenue + 5) / (views + 100).
+Provide a positive numeric score instead to use another currency or strategy.
+Highest eligible score wins. Skip updates in the last 35 days and previously
+attempted IDs or URLs for 90 days. No eligible candidate means no write.
+
+### Measurement and recovery
+
+Use both Google properties in the scheduled report setup above, or provide
+a source reading url, start, end and timeZone and returning daily counts
+as `{"series":{"clicks":{},"impressions":{},"views":{}}}`. Fill each object
+with ISO dates and nonnegative numbers. Explicit zero means measured zero.
+Omit unknown dates. Google uses site-wide coverage as a proxy for filtered
+zero rows. For stricter coverage use your own source. Add known tracking
+disruptions to breaks as ISO dates.
+
+- Require 300 impressions, one click and six views in the weekday-matched
+  28-day baseline. Day 10 checks seven days. Day 31 checks 28 days.
+  Incomplete data or a tracking break prevents rollback.
+- Roll back only if impressions retain at least 70%, clicks and views both
+  fall by at least half and CTR falls. Repeat the check on a later calendar
+  day over the same windows. Stop after day 45. These are heuristics.
+- Keep one private persistent stateDir per site on a single host. Set paused
+  to true to stop new experiments while still monitoring existing ones.
+  Disable cron to stop all writes. Monitor exit codes and dated JSON journals.
+  The original title, revisions, comparison windows and results stay there.
+- After a crash, check the process before removing a stale .daily.lock.
+  A publishing or restoring journal indicates an uncertain write. Check
+  CMS history and the public page manually. The runner never blindly replays
+  that write. A verifying journal retries visibility checks. Review conflict
+  and check-restore manually. Keep journals to preserve cooldowns.
