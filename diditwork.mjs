@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-function shift(date, days) {
+export function shift(date, days) {
   const d = new Date(date + 'T00:00:00Z')
   if (d.toISOString().slice(0, 10) !== date) throw Error('Invalid date')
   d.setUTCDate(d.getUTCDate() + days)
