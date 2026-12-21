@@ -18,7 +18,7 @@ DEFAULTS = {'failure': '[StillBroken] [TEST] Rollout failed',
             'recovery': '[StillBroken] [TEST] Rollout recovered'}
 
 
-def cycle(root, config, connect, day, clock=time.time):
+def cycle(root, config, connect, day, clock=time.time, *, drill=False):
     path = root / 'delivery.json'
     state = json.loads(path.read_text()) if path.exists() else {}
     subjects = config.get('subjects', DEFAULTS)
@@ -51,11 +51,25 @@ def cycle(root, config, connect, day, clock=time.time):
         state['status'] = 'ok'
     elif clock() >= state['checkAfter']:
         payload = dict(day=day, id=state['id'], missing=missing)
+        if drill:
+            payload['drill'] = True
         env = {k: v for k, v in os.environ.items() if not k.startswith('SB_IMAP_')}
         command(config['alert'], root, dict(env, SB_MISSING=json.dumps(payload)), 30)
         state['status'] = 'alerted'
     atomic_json(path, state)
     return state['status']
+
+
+def open_inbox(config):
+    password = Path(config['passwordFile'])
+    require(not password.stat().st_mode & 0o077, 'Private password file required')
+    mail = imaplib.IMAP4_SSL(config['host'], timeout=20, ssl_context=ssl.create_default_context())
+    try:
+        mail.login(config['user'], password.read_text().rstrip('\r\n'))
+    except Exception:
+        mail.shutdown()
+        raise
+    return mail
 
 
 def main():
@@ -68,20 +82,9 @@ def main():
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     require(not root.stat().st_mode & 0o077, 'Private directory required')
 
-    def connect():
-        password = Path(config['passwordFile'])
-        require(not password.stat().st_mode & 0o077, 'Private password file required')
-        mail = imaplib.IMAP4_SSL(config['host'], timeout=20, ssl_context=ssl.create_default_context())
-        try:
-            mail.login(config['user'], password.read_text().rstrip('\r\n'))
-        except Exception:
-            mail.shutdown()
-            raise
-        return mail
-
     with (root / 'delivery.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        status = cycle(root, config, connect, date.today().isoformat())
+        status = cycle(root, config, lambda: open_inbox(config), date.today().isoformat())
         print(json.dumps(dict(status=status)))
 
 

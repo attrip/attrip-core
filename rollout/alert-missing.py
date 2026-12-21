@@ -13,6 +13,10 @@ message = EmailMessage()
 message['To'] = args.administrator
 message['Subject'] = '[StillBroken] Missing test mail for ' + event['day']
 message['X-StillBroken-Event'] = event['id']
-message.set_content('\n'.join(f'{kind}: {token}' for kind, token in event['missing'].items()))
+body = '\n'.join(f'{kind}: {token}' for kind, token in event['missing'].items())
+if event.get('drill') is True:
+    message.replace_header('Subject', '[StillBroken] [TEST] Missing mail drill')
+    body = 'Simulated incident only. No action required.\n' + body
+message.set_content(body)
 subprocess.run(['/usr/sbin/sendmail', '-oi', '--', args.administrator],
                input=message.as_bytes(), check=True)

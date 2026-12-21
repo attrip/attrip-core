@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -148,7 +149,10 @@ with log.open('a') as f: print(json.dumps(ids), file=f)
 checked = ids[:108] if attempt == 0 else [] if attempt == 1 else ids
 print(json.dumps(dict(revision=os.environ['SB_REVISION'],
  checks=[{'id': i, 'pass': True} for i in checked])))""")
-        with patch('rollout.time.sleep') as sleep:
+        # Keep subprocess polling sleeps out of the retry schedule.
+        with patch('rollout.time', wraps=time) as clock:
+            sleep = clock.sleep
+            sleep.return_value = None
             result = Rollout(self.config, self.state).run()
         self.assertEqual(result['checked'], 119)
         self.assertEqual([c.args[0] for c in sleep.call_args_list], [5, 15])

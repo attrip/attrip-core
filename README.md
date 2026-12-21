@@ -410,8 +410,10 @@ GitHubの更新を検出し、候補版で全作品を検査します。全件�
 [未検査分の再試行と失敗・復旧通知](rollout/README.md)も設定できます。
 [メール到達検査](rollout/README.md#verify-inbox-delivery)では、失敗・復旧のテストメールを送り、受信箱で件名と通知IDを照合します。
 [専用受信箱での日次検査](rollout/README.md#daily-delivery-checks)では、猶予時間後にも届いていないメールだけをまとめて管理者に知らせます。
+[未着の模擬テスト](rollout/README.md#administrator-delivery-drill)では、管理者宛ての警告が実際に受信箱に届いたかを確認できます。
 
 ```sh
+python3 -B rollout/test_drill.py
 python3 -B rollout/test_daily_delivery.py
 python3 -B rollout/test_delivery.py
 python3 -B rollout/test_rollout.py

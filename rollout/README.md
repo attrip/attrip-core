@@ -239,3 +239,45 @@ Example crontab (server local time, private log):
   A scheduler outage or a final run before the deadline can leave a day
   unverified. This tests the probe inbox only. Configure retention separately.
 - Test offline with `python3 -B rollout/test_daily_delivery.py`.
+
+## Administrator delivery drill
+
+Run this manually after setting up daily checks. It sends **one real test
+alert** per invocation. Use a dedicated operations mailbox with IMAP over
+TLS and permission to read it. To test an alternative destination, change
+both the hook recipient and the mailbox being checked. A pass confirms
+delivery to that particular inbox only.
+
+Example /etc/checks/admin.json (keep private, password file mode 600):
+
+```json
+{
+  "host": "imap.example.org",
+  "user": "ops@example.org",
+  "passwordFile": "/etc/checks/ops.secret",
+  "drillAlert": ["/usr/bin/python3", "/srv/rollout/alert-missing.py", "ops@example.org"]
+}
+```
+
+```sh
+python3 -B rollout/drill.py /etc/checks/mail.json /etc/checks/admin.json \
+  --missing recovery --send-test
+```
+
+Choose failure or recovery. The drill checks admin inbox access first,
+then uses a temporary directory with a simulated expired deadline and one
+synthetic delivered result. It searches the real probe inbox for a fresh
+ID that was never sent. No daily state is read or written. The normal
+alert and probe sender commands are never invoked.
+
+Use a test-aware drillAlert command. It receives SB_MISSING with drill
+set to true and must clearly mark the email as a simulation, including
+the missing ID in plain text. Set subject in admin.json for a custom exact
+subject (default `[StillBroken] [TEST] Missing mail drill`). Hooks run
+in a temporary directory. If the host restricts sendmail by working
+directory, use a trusted wrapper that changes to the permitted directory.
+
+Look for delivered with the same ID as simulated and accepted. Only a
+matching message in the administrator INBOX passes. The default wait is
+120 seconds with 5-second polls. A nonzero exit means unconfirmed delivery.
+Check the ID before repeating since a message may already be in transit.
