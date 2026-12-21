@@ -24,8 +24,16 @@ def drill(config, admin, kind, timeout, interval):
     require(isinstance(subject, str) and subject.strip(), 'Missing test subject')
     # Use a separate, explicitly test-aware hook. Never fall back to live alerting.
     trial = dict(config, alert=admin['drillAlert'], notify=['/usr/bin/false'])
-    with tempfile.TemporaryDirectory() as folder, open_inbox(admin) as inbox:
-        data(inbox.select('INBOX', readonly=True))
+    gmail = 'gmail' in admin
+    if gmail:
+        from gmail_receipt import Connector, Gmail
+        options = admin['gmail']
+        reader = Connector(options) if 'connector' in options else Gmail(options)
+    else:
+        reader = open_inbox(admin)
+    with tempfile.TemporaryDirectory() as folder, reader as inbox:
+        if not gmail:
+            data(inbox.select('INBOX', readonly=True))
         root = Path(folder)
         atomic_json(root / 'delivery.json', dict(
             day=day, ids=ids, status='pending', id=uuid.uuid4().hex,
@@ -36,7 +44,8 @@ def drill(config, admin, kind, timeout, interval):
         print(json.dumps(dict(accepted=kind, id=token)), flush=True)
         end = time.monotonic() + timeout
         while True:
-            if received(inbox, token, subject):
+            found = inbox.received(token, subject) if gmail else received(inbox, token, subject)
+            if found:
                 print(json.dumps(dict(delivered=kind, id=token)), flush=True)
                 return
             remaining = end - time.monotonic()

@@ -281,3 +281,76 @@ Look for delivered with the same ID as simulated and accepted. Only a
 matching message in the administrator INBOX passes. The default wait is
 120 seconds with 5-second polls. A nonzero exit means unconfirmed delivery.
 Check the ID before repeating since a message may already be in transit.
+
+## Gmail receipts without an app password
+
+The administrator drill supports Gmail through an existing connector or
+OAuth. The daily probe still uses its own dedicated IMAP inbox. Keep the
+administrator credentials separate. Prefer a dedicated operations account.
+A Gmail read-only grant can read the mailbox, even though this check only
+searches for the random ID and requests labels, headers and a snippet.
+
+### Existing Gmail connector
+
+For a trusted search command, put this in admin.json and use the same
+drill invocation above. Replace the example paths with your own adapter
+and test-aware alert hook. No Google Python libraries are needed.
+
+```json
+{
+  "gmail": {
+    "account": "ops@example.org",
+    "connector": ["/opt/site/gmail-search"]
+  },
+  "drillAlert": ["/usr/bin/python3", "/srv/rollout/alert-missing.py", "ops@example.org"]
+}
+```
+
+The adapter runs in a temporary directory. With an empty SB_GMAIL_QUERY,
+read the connected account profile and return only its address in a JSON
+object under account. Fail if disconnected. For a nonempty query, run it
+through the authorized connector and write one JSON object to stdout.
+Derive account from the connected profile on every call. Example result:
+
+```json
+{"account":"ops@example.org","emails":[{"labels":["INBOX"],"subject":"[StillBroken] [TEST] Missing mail drill","snippet":"recovery: 0123456789abcdef0123456789abcdef"}]}
+```
+
+Use an empty emails array if still waiting. The adapter must exit nonzero
+on errors. Keep credentials out of arguments, stdout and logs. The CLI
+does not inherit a chat session's connector. If your connector only runs
+inside a host application, pass its trusted search result directly to
+the standalone checker via stdin instead. That mode checks a receipt only,
+does not verify the account, and never sends. Verify the profile first.
+
+```sh
+python3 -B rollout/gmail_receipt.py 0123456789abcdef0123456789abcdef '[StillBroken] [TEST] Missing mail drill' < receipt.json
+```
+
+### Direct Gmail API
+
+Follow the [Gmail Python quickstart](https://developers.google.com/workspace/gmail/api/quickstart/python)
+to enable Gmail and create a desktop OAuth client. In a virtual environment
+on a trusted desktop, run the following with a new private output path:
+
+```sh
+python -m pip install google-auth-oauthlib
+python -B rollout/gmail_authorize.py /private/client.json /private/gmail-token.json
+```
+
+Sign in to the expected account and approve only gmail.readonly. Keep
+the token file (including its refresh token) private, mode 600, outside
+the repository and web root. Install the dependency on the runner too.
+Use the admin.json example above, replacing the connector key and array
+inside gmail with `"tokenFile": "/private/gmail-token.json"`. Run:
+
+```sh
+python -B rollout/drill.py /etc/checks/mail.json /etc/checks/admin.json --send-test
+```
+
+This sends a real test alert after the profile check. The reader checks
+INBOX, the exact subject and the full missing ID in the same message.
+Put the ID early in the plain-text body because snippets can be truncated.
+An absent or truncated ID leaves delivery unconfirmed. The reader never
+changes labels or marks messages read. Run offline tests with
+`python3 -B rollout/test_gmail.py`.
