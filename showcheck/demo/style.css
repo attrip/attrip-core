@@ -26,6 +26,13 @@ p { margin: 0; color: var(--muted) }
 .samples button { background: white; border: 1px solid var(--line); padding: 7px 15px; border-radius: 100px }
 .samples button:hover { border-color: var(--green) }
 .samples [aria-pressed=true] { color: white; background: var(--green); border-color: var(--green) }
+#story:not([hidden]) { display: flex; gap: 18px; flex-wrap: wrap; padding: 20px 22px; border-radius: 16px; background: #e7eee5; margin-bottom: 20px; align-items: center }
+dl { flex: 1 1 380px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 }
+dt { font-size: 14px; color: #43514b }
+dd { margin: 2px 0 0; font-size: 21px; font-weight: 700 }
+#story[data-fixed=false] #spoken-venue { color: #9c3615 }
+#repair { padding: 12px 18px; color: white; background: var(--green) }
+#repair:hover { background: #0d392e }
 .grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(315px, 1fr); gap: 22px }
 section { border-radius: 18px; background: white; box-shadow: 0 2px 4px #14271906; border: 1px solid var(--line) }
 .inputs { overflow: hidden }
@@ -42,7 +49,11 @@ textarea:focus-visible { outline-offset: -4px; outline-color: #b9e19d }
 .release label { font-size: 14px; font-weight: 650 }
 input { margin: 8px 0; padding: 9px 12px; color: var(--ink); border-radius: 8px; border: 1px solid #b7c6bc }
 input[aria-invalid=true] { border-color: #ae391b }
-#hint, #note, footer { font-size: 13px; line-height: 1.7 }
+#hint, #alt-hint, #note, footer { font-size: 13px; line-height: 1.7 }
+.option { display: flex; align-items: center; gap: 9px; margin-top: 12px; min-height: 36px; cursor: pointer }
+.option input { width: 18px; height: 18px; margin: 0; padding: 0; accent-color: var(--green); cursor: pointer }
+#review { margin-top: 6px }
+#description { font: 16px/1.6 system-ui, sans-serif }
 #report { --accent: #9c3615; --soft: #fff0e7; padding: 24px; align-self: start }
 #report[data-state=pass] { --accent: var(--green); --soft: #e2f6e7 }
 #report[data-state=idle] { --accent: var(--muted); --soft: #f2f4ef }
@@ -57,6 +68,11 @@ h2 { margin: 0; font-size: 21px; line-height: 1.4; letter-spacing: -.035em }
 footer { gap: 8px; margin: 22px 0 40px; color: var(--muted) }
 svg, #icon { flex: none }
 @media (max-width: 790px) {
+  #story:not([hidden]) + .grid textarea { min-height: 20em }
+  #story:not([hidden]) { padding: 14px 16px; gap: 12px; margin-bottom: 14px }
+  #repair { width: 100%; padding: 9px }
+  dt { font-size: 12px }
+  dd { font-size: 17px }
   header { height: 65px; gap: 7px }
   header strong { font-size: 19px }
   header button, a { font-size: 13px; padding: 5px 2px }
@@ -80,4 +96,9 @@ svg, #icon { flex: none }
   #samples { width: 100% }
   .samples button { padding: 6px 9px }
   .toolbar button, #results button { font-size: 12px }
+}
+@media (max-width: 395px) {
+  .samples { display: grid; grid-template-columns: 1fr 1fr }
+  #samples { grid-column: 1 / -1 }
+  .samples button { border-radius: 10px }
 }

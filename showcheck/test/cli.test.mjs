@@ -58,3 +58,34 @@ test('help explains the two optional arguments', () => {
   assert.equal(result.status, 0)
   assert.match(result.stdout, /showcheck.*file.*-.*expected/i)
 })
+
+test('the opt-in alt check reports missing descriptions on piped HTML', () => {
+  const result = run(['--alt', '-'], page)
+  assert.equal(result.status, 1)
+  assert.deepEqual(JSON.parse(result.stdout), [
+    { field: 'og:image:alt', issue: 'missing' },
+    { field: 'twitter:image:alt', issue: 'missing' }
+  ])
+})
+
+test('compare with an editor’s text file without printing private descriptions', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'showcheck-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const file = join(directory, 'description.txt')
+  writeFileSync(file, 'Evening concert at Hill Hall\n')
+  const html = page + '\n<meta property="og:image:alt" content="Evening concert at Hill Hall">' +
+    '\n<meta name="twitter:image:alt" content="Previous private venue">'
+  const args = ['--alt-file', file, '-', cover]
+  const result = run(args, html)
+  assert.equal(result.status, 1)
+  assert.equal(result.stderr, '')
+  assert.deepEqual(JSON.parse(result.stdout), [
+    { field: 'twitter:image:alt', issue: 'mismatch', line: 4, column: 1 }
+  ])
+  const fixed = run(args, html.replace('Previous private venue', 'Evening concert at Hill Hall'))
+  assert.equal(fixed.status, 0)
+  assert.deepEqual(JSON.parse(fixed.stdout), [])
+  writeFileSync(file, '\n')
+  assert.equal(run(args, html).status, 2)
+  assert.equal(run(['--alt', ...args], html).status, 2)
+})

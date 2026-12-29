@@ -18,3 +18,5 @@ jobs:
           npm ci --ignore-scripts
           npm test
           npm run demo
+          git ls-files --error-unmatch ShowCheck.zip
+          git diff --exit-code -- ShowCheck.zip

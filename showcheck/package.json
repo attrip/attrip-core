@@ -1,7 +1,7 @@
 {
   "name": "@attrip/showcheck",
-  "version": "0.1.0",
-  "description": "Catch stale Open Graph and X images in HTML or a Fetch Response.",
+  "version": "0.2.0",
+  "description": "Catch outdated Open Graph and X image URLs and descriptions in HTML or a Fetch Response.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -39,6 +39,7 @@
   },
   "devDependencies": {
     "esbuild-wasm": "0.28.2",
+    "fflate": "0.8.4",
     "hono": "^5.0.6"
   }
 }

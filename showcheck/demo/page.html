@@ -23,9 +23,17 @@
     <p data-text="intro"></p>
     <div class="samples" role="group" aria-labelledby="samples">
       <span id="samples" data-text="examples"></span>
+      <button data-sample="alt" data-text="oldAlt"></button>
       <button data-sample="x" data-text="oldX"></button>
       <button data-sample="both" data-text="oldBoth"></button>
       <button data-sample="match" data-text="aligned"></button>
+    </div>
+    <div id="story" hidden>
+      <dl>
+        <div><dt data-text="printed"></dt><dd data-text="newVenue"></dd></div>
+        <div><dt data-text="described"></dt><dd id="spoken-venue"></dd></div>
+      </dl>
+      <button id="repair"></button>
     </div>
     <div class="grid">
       <section class="inputs" aria-labelledby="html-label">
@@ -38,10 +46,19 @@
           <label for="expected" data-text="reference"></label>
           <input id="expected" type="url" placeholder="https://e.test/a.jpg?v=2" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-describedby="hint">
           <p id="hint" data-text="hint"></p>
+          <label class="option">
+            <input id="alt-on" type="checkbox" aria-controls="review">
+            <span data-text="checkDescriptions"></span>
+          </label>
+          <div id="review" hidden>
+            <label for="description" data-text="reviewed"></label>
+            <input id="description" type="text" autocomplete="off" spellcheck="false" aria-describedby="alt-hint">
+            <p id="alt-hint" data-text="descriptionHint"></p>
+          </div>
         </div>
       </section>
-      <section id="report" aria-live="polite" aria-atomic="true">
-        <div class="summary">
+      <section id="report" aria-labelledby="summary">
+        <div class="summary" role="status" aria-atomic="true">
           <span id="icon" aria-hidden="true"></span>
           <h2 id="summary"></h2>
         </div>

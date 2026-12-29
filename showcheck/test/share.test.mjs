@@ -154,3 +154,85 @@ test('malformed image URLs must not silently match after URL parser repairs', as
 test('a URL object as the first argument is a caller error, never a network request', async () => {
   await assert.rejects(checkShareImages(new URL('https://example.org')), /HTML string or Response/)
 })
+
+const poster = 'Summer concert at Hill Hall'
+const previousVenue = 'Summer concert at River Hall'
+const ogAlt = value => `<meta property="og:image:alt" content="${value}">`
+const xAlt = value => `<meta name="twitter:image:alt" content="${value}">`
+
+test('a new poster can still announce the previous venue on both channels', async () => {
+  const app = new Hono()
+  app.get('/show', c => c.html(`<head>
+  ${og(cover)}
+  ${ogAlt(previousVenue)}
+  ${x(cover)}
+  ${xAlt(previousVenue)}
+</head>`))
+  const page = await app.request('/show')
+
+  assert.deepEqual(await checkShareImages(page, cover), [])
+  assert.deepEqual(await checkShareImages(page, { url: cover, alt: poster }), [
+    { field: 'og:image:alt', issue: 'mismatch', line: 3, column: 3 },
+    { field: 'twitter:image:alt', issue: 'mismatch', line: 5, column: 3 }
+  ])
+  assert.equal(page.bodyUsed, false)
+})
+
+test('checking for explicit descriptions distinguishes empty from missing', async () => {
+  const html = og(cover) + '\n' + ogAlt('&nbsp;  ') + x(cover)
+  assert.deepEqual(await checkShareImages(html, { alt: true }), [
+    { field: 'og:image:alt', issue: 'empty', line: 2, column: 1 },
+    { field: 'twitter:image:alt', issue: 'missing' }
+  ])
+})
+
+test('presence alone cannot establish that two descriptions are accurate', async () => {
+  const html = og(cover) + ogAlt(poster) + x(cover) + xAlt(previousVenue)
+  assert.deepEqual(await checkShareImages(html, { alt: true }), [])
+  assert.deepEqual(await checkShareImages(html, { alt: poster }), [
+    { field: 'twitter:image:alt', issue: 'mismatch', line: 1, column: html.indexOf(xAlt(previousVenue)) + 1 }
+  ])
+})
+
+test('a description before the first OG image or on the next one cannot fill the gap', async () => {
+  const html = ogAlt(poster) + og(cover) + og(old) + ogAlt(poster) + x(cover) + xAlt(poster)
+  assert.deepEqual(await checkShareImages(html, { alt: poster }), [
+    { field: 'og:image:alt', issue: 'missing' }
+  ])
+  const withPrimaryAlt = og(cover) + ogAlt(poster) + og(old) + ogAlt(previousVenue) + x(cover) + xAlt(poster)
+  assert.deepEqual(await checkShareImages(withPrimaryAlt, { alt: poster }), [])
+})
+
+test('two explicit descriptions for one image are ambiguous', async () => {
+  const page = [og(cover), ogAlt(poster), ogAlt(previousVenue),
+    x(cover), xAlt(poster), xAlt(previousVenue)].join('\n')
+  assert.deepEqual(await checkShareImages(page, { alt: poster }), [
+    { field: 'og:image:alt', issue: 'duplicate', line: 3, column: 1 },
+    { field: 'twitter:image:alt', issue: 'duplicate', line: 6, column: 1 }
+  ])
+})
+
+test('an absent image is reported once without prescribing a description for it', async () => {
+  assert.deepEqual(await checkShareImages(og(cover) + ogAlt(poster), { alt: true }), [
+    { field: 'twitter:image', issue: 'missing' }
+  ])
+})
+
+test('reviewed text survives accented characters, HTML encoding and line wrapping', async () => {
+  const text = 'Cafe\u0301 &amp; 音楽会\n  入口は北側'
+  const page = og(cover) + ogAlt(text) + x(cover) + xAlt(text).replace('name=', 'property=')
+  assert.deepEqual(await checkShareImages(page, { alt: 'Café & 音楽会　入口は北側' }), [])
+})
+
+test('the two platforms can use different approved descriptions', async () => {
+  const page = og(cover) + ogAlt(poster) + x(cover) + xAlt('Hill Hall, 7 pm')
+  const alt = { og: poster, twitter: 'Hill Hall, 7 pm' }
+  assert.deepEqual(await checkShareImages(page, { url: cover, alt }), [])
+})
+
+test('a blank or incomplete reference cannot silently disable description checks', async () => {
+  for (const alt of [undefined, false, null, '', '　', [], {}, { og: 'sensitive' }, { og: 'ok', twitter: '' }]) {
+    await assert.rejects(checkShareImages('', { alt }), error =>
+      error instanceof TypeError && !error.message.includes('sensitive'))
+  }
+})

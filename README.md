@@ -3,15 +3,15 @@ Review editorial metadata and keep shared images in sync across pages.
 
 下書きの確認と、一覧・トップ・SNSで使う画像の更新漏れをチェックします。
 
-[ShowCheck for HTML](showcheck/README.md) finds stale Open Graph and X image URLs in a Fetch Response or a static file. [ブラウザで試す・Honoのテストに組み込む](showcheck/README.ja.md)
+[ShowCheck for HTML](showcheck/README.md) catches outdated share images and descriptions. [ブラウザ版をダウンロード](https://github.com/attrip/attrip-core/raw/refs/heads/main/showcheck/ShowCheck.zip) · [使い方](showcheck/README.ja.md)
 
 [DidItWork](DIDITWORK.md) compares Git changes with weekday-matched GA4 counts. Gitの変更前後を同じ曜日で比較できます。[28日後の自動測定とメール通知](DIDITWORK.md#scheduled-reports)と[毎日のタイトル改善・自動復元](DIDITWORK.md#daily-title-experiments)にも対応しています。
 
 ## What guides us / 開発の原点
 
-We start with something that felt wrong in use. We reproduce it, look for another person who might hit the same problem, and test the smallest change that helps both.
+Start with a person and a task. A concert poster changes venues, but its image description still sends people to the old hall. Reproduce the mistake, help the editor catch it and check what a reader receives.
 
-自分で使って「ここが変だな」と感じたら、まずその場面を再現します。同じことで困りそうな人を探し、両方に役立つ小さな改善を試します。
+使っていて違和感を覚えたら、誰がどこで困るのかを考えます。たとえば演奏会のポスターで会場を変更しても、画像の説明には前の会場が残ることがあります。編集者がその間違いに気づけるようにし、読者に届く情報まで確かめます。
 
 **Example / 例えば**
 

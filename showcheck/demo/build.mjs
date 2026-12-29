@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild-wasm'
+import { zipSync } from 'fflate'
 
 const root = new URL('../', import.meta.url)
 const read = path => readFile(new URL(path, root), 'utf8')
@@ -29,5 +30,9 @@ const licenses = await Promise.all([
 const html = (await read('demo/page.html'))
   .replace('/* styles */', await read('demo/style.css'))
   .replace('/* bundle */', () => outputFiles[0].text)
-await writeFile(new URL('ShowCheck.html', root), html + '\n<!--\n' + licenses.join('\n') + '\n-->\n')
+const page = new TextEncoder().encode(html + '\n<!--\n' + licenses.join('\n') + '\n-->\n')
+await writeFile(new URL('ShowCheck.html', root), page)
+// Editors can download a single file without Node. A fixed date makes the ZIP reproducible.
+const zip = zipSync({ 'ShowCheck.html': page }, { mtime: new Date(2000, 0, 1) })
+await writeFile(new URL('ShowCheck.zip', root), zip)
 console.log('Open ShowCheck.html in a browser. No server required.')
