@@ -4,6 +4,14 @@
 
 [English](README.md) · MIT · JavaScript / TypeScript · コマンドはNode.js 22.12以降で動作
 
+pnpm 11があれば、次の1行で検査できます。`dist/index.html` を手元のHTMLファイルに置き換えてください。
+
+```sh
+pnpm --package='github:attrip/attrip-core#path:/showcheck' dlx showcheck dist/index.html
+```
+
+JavaScriptのテストからも同じ検査ができます。
+
 ```js
 import { checkShareImages } from '@attrip/showcheck'
 
@@ -34,7 +42,13 @@ npm run demo
 
 ## 自分のプロジェクトに入れる
 
-GitHubでソースを配布しています。上の手順で取得した `attrip-core` がプロジェクトの隣にある場合は、自分のプロジェクトのルートで次のコマンドを実行します。
+pnpm 11では[GitHubのサブディレクトリ](https://pnpm.io/package-sources)を直接指定できます。導入した版を固定するには `pnpm-lock.yaml` もコミットします。
+
+```sh
+pnpm add -D 'github:attrip/attrip-core#path:/showcheck'
+```
+
+npmを使う場合は、上の手順で取得した `attrip-core` がプロジェクトの隣にある状態で、自分のプロジェクトのルートから次を実行します。
 
 ```sh
 npm pack ../attrip-core/showcheck

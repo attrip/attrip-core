@@ -4,6 +4,14 @@ Catch a stale X image before you ship. Check an HTML string or a Fetch Response 
 
 [日本語](README.ja.md) · MIT · ESM + TypeScript declarations · Node.js 22.12+ for the CLI
 
+Check a built page in one command with pnpm 11. Replace `dist/index.html` with your HTML file.
+
+```sh
+pnpm --package='github:attrip/attrip-core#path:/showcheck' dlx showcheck dist/index.html
+```
+
+In JavaScript, a stale X image points to the exact tag.
+
 ```js
 import { checkShareImages } from '@attrip/showcheck'
 
@@ -18,7 +26,7 @@ console.log(await checkShareImages(html))
 
 **Both tags can be wrong together.** Pass a trusted URL as the second argument to catch that case. Use your release manifest as the source of truth.
 
-## Try it offline
+## Try the offline demo
 
 ```sh
 git clone --depth 1 https://github.com/attrip/attrip-core.git
@@ -32,7 +40,13 @@ Open `ShowCheck.html` in a browser. Choose **Both stale**, clear the expected UR
 
 ## Use it in another project
 
-Install from a checkout of this repository. From your application's root, with `attrip-core` next to it, run
+With pnpm 11, install the [GitHub subdirectory](https://pnpm.io/package-sources) and commit your lockfile to keep the selected revision.
+
+```sh
+pnpm add -D 'github:attrip/attrip-core#path:/showcheck'
+```
+
+With npm, use a checkout of this repository. From your application's root, with `attrip-core` next to it, run
 
 ```sh
 npm pack ../attrip-core/showcheck
