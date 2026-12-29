@@ -20,3 +20,9 @@ jobs:
           npm run demo
           git ls-files --error-unmatch ShowCheck.zip
           git diff --exit-code -- ShowCheck.zip
+      - name: Test copy buttons and first visits in Chromium
+        working-directory: showcheck
+        run: |
+          ./node_modules/.bin/playwright install --with-deps --no-shell chromium
+          npm run test:browser
+          npm run example:browser

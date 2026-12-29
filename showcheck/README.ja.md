@@ -8,6 +8,8 @@
 
 [English](README.md) · MIT · JavaScript / TypeScript · コマンドはNode.js 22.12以降で動作
 
+**[コピーした内容と共有相手の画面をPlaywrightで検査する](PLAYWRIGHT.ja.md)**。「コピー済み」と出たのに隣の例文が入る。会場を選んでリンクを送ったのに、相手には全会場が表示される。こうした問題を手元で試せるHonoのサンプルがあります。
+
 ## 共有画像と説明を確認する
 
 画像を差し替えた後も以前の説明が残る事例は、[Jetpackの公開報告](https://github.com/Automattic/jetpack/issues/56545)にもあります。ShowCheckはOpen GraphとXの共有画像を対象に、編集者が確認した説明と配信前後のHTMLを照合します。
@@ -69,14 +71,14 @@ npm run demo
 pnpm 11では[GitHubのサブディレクトリ](https://pnpm.io/package-sources)を直接指定できます。導入した版を固定するには `pnpm-lock.yaml` もコミットします。
 
 ```sh
-pnpm add -D 'github:attrip/attrip-core#2e77a1c4ae08cf610cc42e2b6ea8d9e67531a38b&path:/showcheck'
+pnpm add -D 'github:attrip/attrip-core#path:/showcheck'
 ```
 
 npmを使う場合は、上の手順で取得した `attrip-core` がプロジェクトの隣にある状態で、自分のプロジェクトのルートから次を実行します。
 
 ```sh
 npm pack ../attrip-core/showcheck
-npm install --save-dev ./attrip-showcheck-0.2.0.tgz
+npm install --save-dev ./attrip-showcheck-0.3.0.tgz
 ```
 
 再インストールできるように、生成された `.tgz` もプロジェクトに保管してください。ライブラリが直接使う実行時の依存パッケージは [parse5](https://parse5.js.org/) だけです。

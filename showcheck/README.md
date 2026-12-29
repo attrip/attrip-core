@@ -8,6 +8,8 @@ To try your own page, replace the sample with its HTML source. You can enter the
 
 [日本語](README.ja.md) · MIT · ESM + TypeScript declarations · Node.js 22.12+ for the CLI
 
+**[Test a Copy button or a shared link with Playwright](PLAYWRIGHT.md)**. A button can say “Copied” while sending the wrong example. A shared filter can work only in the sender's browser. Try both checks on a local Hono fixture.
+
 ## Check image descriptions
 
 A new share image can inherit the previous image's description, as in [this Jetpack report](https://github.com/Automattic/jetpack/issues/56545). ShowCheck compares the Open Graph and X tags in HTML with text an editor has reviewed.
@@ -18,7 +20,7 @@ A new share image can inherit the previous image's description, as in [this Jetp
 | Also require explicit non-empty descriptions | `{ alt: true }` | `--alt` |
 | Check both against approved text | `{ url, alt: 'Summer concert at Hill Hall' }` | `--alt-file poster.txt` |
 
-The pnpm 11 examples pin ShowCheck 0.2.0 so a cached earlier version cannot change the result. Replace `dist/index.html` with your built page.
+The pnpm 11 CLI examples pin ShowCheck 0.2.0 for the image checks. Replace `dist/index.html` with your built page.
 
 ```sh
 pnpm --package='github:attrip/attrip-core#2e77a1c4ae08cf610cc42e2b6ea8d9e67531a38b&path:/showcheck' dlx showcheck --alt dist/index.html
@@ -67,14 +69,14 @@ Open `ShowCheck.html` in a browser. Choose **Both stale**, clear the expected UR
 With pnpm 11, install the [GitHub subdirectory](https://pnpm.io/package-sources) and commit your lockfile to keep the selected revision.
 
 ```sh
-pnpm add -D 'github:attrip/attrip-core#2e77a1c4ae08cf610cc42e2b6ea8d9e67531a38b&path:/showcheck'
+pnpm add -D 'github:attrip/attrip-core#path:/showcheck'
 ```
 
 With npm, use a checkout of this repository. From your application's root, with `attrip-core` next to it, run
 
 ```sh
 npm pack ../attrip-core/showcheck
-npm install --save-dev ./attrip-showcheck-0.2.0.tgz
+npm install --save-dev ./attrip-showcheck-0.3.0.tgz
 ```
 
 Keep the tarball with your project for repeatable installs. The package is distributed here on GitHub. Its only direct runtime dependency is [parse5](https://parse5.js.org/).

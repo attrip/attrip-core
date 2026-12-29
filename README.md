@@ -5,6 +5,8 @@ Review editorial metadata and keep shared images in sync across pages.
 
 [ShowCheck for HTML](showcheck/README.md) catches outdated share images and descriptions. [ブラウザ版をダウンロード](https://github.com/attrip/attrip-core/raw/refs/heads/main/showcheck/ShowCheck.zip) · [使い方](showcheck/README.ja.md)
 
+[ShowCheck for Playwright](showcheck/PLAYWRIGHT.md) checks what a Copy button writes and what a first-time visitor sees. [コピーした内容と共有相手の画面を試す](showcheck/PLAYWRIGHT.ja.md)
+
 [DidItWork](DIDITWORK.md) compares Git changes with weekday-matched GA4 counts. Gitの変更前後を同じ曜日で比較できます。[28日後の自動測定とメール通知](DIDITWORK.md#scheduled-reports)と[毎日のタイトル改善・自動復元](DIDITWORK.md#daily-title-experiments)にも対応しています。
 
 ## What guides us / 開発の原点

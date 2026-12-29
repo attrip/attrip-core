@@ -1,7 +1,7 @@
 {
   "name": "@attrip/showcheck",
-  "version": "0.2.0",
-  "description": "Catch outdated Open Graph and X image URLs and descriptions in HTML or a Fetch Response.",
+  "version": "0.3.0",
+  "description": "Check share images in HTML. Test copy buttons and shared links with Playwright.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -14,6 +14,10 @@
     ".": {
       "types": "./index.d.mts",
       "import": "./index.mjs"
+    },
+    "./playwright": {
+      "types": "./playwright.d.mts",
+      "import": "./playwright.mjs"
     }
   },
   "bin": {
@@ -23,12 +27,18 @@
   "files": [
     "index.mjs",
     "index.d.mts",
+    "playwright.mjs",
+    "playwright.d.mts",
+    "PLAYWRIGHT.md",
+    "PLAYWRIGHT.ja.md",
     "cli.mjs",
     "LICENSE",
     "README.ja.md"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
+    "test:browser": "node --test test/*.browser.mjs",
+    "example:browser": "node examples/concert.mjs",
     "demo": "node demo/build.mjs"
   },
   "engines": {
@@ -37,9 +47,16 @@
   "dependencies": {
     "parse5": "^8.1.1"
   },
+  "peerDependencies": {
+    "playwright": "^1.49.0"
+  },
+  "peerDependenciesMeta": {
+    "playwright": { "optional": true }
+  },
   "devDependencies": {
     "esbuild-wasm": "0.28.2",
     "fflate": "0.8.4",
-    "hono": "^5.0.6"
+    "hono": "^5.0.6",
+    "playwright": "1.62.1"
   }
 }
