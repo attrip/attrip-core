@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>ShowCheck · Open Graph + X</title>
+  <style>/* styles */</style>
+</head>
+<body>
+  <header>
+    <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+      <rect x="1" y="1" width="32" height="32" rx="9" fill="#175a48"/>
+      <path d="M7 16l5 5 10-10M14 19l4 4 9-10" stroke="#c4ff9d" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    </svg>
+    <strong>ShowCheck</strong>
+    <button id="language"></button>
+    <a href="https://github.com/attrip/attrip-core/tree/main/showcheck" target="_blank" rel="noreferrer">GitHub ↗</a>
+  </header>
+  <main>
+    <h1 data-text="title"></h1>
+    <p data-text="intro"></p>
+    <div class="samples" role="group" aria-labelledby="samples">
+      <span id="samples" data-text="examples"></span>
+      <button data-sample="x" data-text="oldX"></button>
+      <button data-sample="both" data-text="oldBoth"></button>
+      <button data-sample="match" data-text="aligned"></button>
+    </div>
+    <div class="grid">
+      <section class="inputs" aria-labelledby="html-label">
+        <div class="toolbar">
+          <label id="html-label" for="source">HTML</label>
+          <button id="clear" data-text="clear"></button>
+        </div>
+        <textarea id="source" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" translate="no" dir="ltr"></textarea>
+        <div class="release">
+          <label for="expected" data-text="reference"></label>
+          <input id="expected" type="url" placeholder="https://e.test/a.jpg?v=2" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-describedby="hint">
+          <p id="hint" data-text="hint"></p>
+        </div>
+      </section>
+      <section id="report" aria-live="polite" aria-atomic="true">
+        <div class="summary">
+          <span id="icon" aria-hidden="true"></span>
+          <h2 id="summary"></h2>
+        </div>
+        <div id="results"></div>
+        <p id="note"></p>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <rect x="3" y="7" width="10" height="8" rx="2"/><path d="M5 7V4a3 3 0 0 1 6 0v3"/>
+    </svg>
+    <span data-text="privacy"></span>
+  </footer>
+  <script>/* bundle */</script>
+</body>
+</html>

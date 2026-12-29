@@ -1,0 +1,83 @@
+:root {
+  --line: #d7ded7;
+  --ink: #172923;
+  --muted: #53655c;
+  --green: #175a48;
+  --mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+  color: var(--ink);
+  background: #f6f7f2;
+  font: 16px/1.55 system-ui, sans-serif;
+}
+* { box-sizing: border-box }
+body { width: min(1120px, 92%); margin: auto }
+header, footer, .toolbar, .samples, .summary { display: flex; align-items: center; gap: 10px }
+header { height: 82px; border-bottom: 1px solid var(--line) }
+header strong { font-size: 22px; letter-spacing: -.05em; margin-right: auto }
+button, a { font: 600 14px/1.5 system-ui, sans-serif; color: var(--green); cursor: pointer }
+button { padding: 7px 11px; border: 0; border-radius: 8px; background: transparent }
+button:hover { background: #e5ece4 }
+a { text-decoration: none }
+a:hover { text-decoration: underline }
+:focus-visible { outline: 3px solid #499775; outline-offset: 2px }
+h1 { font-size: clamp(28px, 4.3vw, 52px); line-height: 1.23; letter-spacing: -.055em; margin: 50px 0 12px; text-wrap: balance }
+p { margin: 0; color: var(--muted) }
+.samples { flex-wrap: wrap; margin: 34px 0 16px; font-size: 14px; font-weight: 600; gap: 7px }
+.samples span { margin-right: 6px }
+.samples button { background: white; border: 1px solid var(--line); padding: 7px 15px; border-radius: 100px }
+.samples button:hover { border-color: var(--green) }
+.samples [aria-pressed=true] { color: white; background: var(--green); border-color: var(--green) }
+.grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(315px, 1fr); gap: 22px }
+section { border-radius: 18px; background: white; box-shadow: 0 2px 4px #14271906; border: 1px solid var(--line) }
+.inputs { overflow: hidden }
+.toolbar, textarea { color: #d8ffcb; background: #152b29 }
+.toolbar { justify-content: space-between; padding: 12px 14px 10px 22px; border-bottom: 1px solid #39514d }
+.toolbar label { font: bold 14px/1 var(--mono); letter-spacing: .05em }
+.toolbar button { color: #c7d9d4; font-size: 13px; padding: 5px 9px }
+.toolbar button:hover { color: var(--ink) }
+textarea, input { border: 0; display: block; width: 100%; font: 14px/1.8 var(--mono) }
+textarea { resize: vertical; padding: 20px 22px; min-height: 142px; overflow-wrap: anywhere; tab-size: 2 }
+textarea::selection { color: white; background: #93512d }
+textarea:focus-visible { outline-offset: -4px; outline-color: #b9e19d }
+.release { padding: 20px 22px }
+.release label { font-size: 14px; font-weight: 650 }
+input { margin: 8px 0; padding: 9px 12px; color: var(--ink); border-radius: 8px; border: 1px solid #b7c6bc }
+input[aria-invalid=true] { border-color: #ae391b }
+#hint, #note, footer { font-size: 13px; line-height: 1.7 }
+#report { --accent: #9c3615; --soft: #fff0e7; padding: 24px; align-self: start }
+#report[data-state=pass] { --accent: var(--green); --soft: #e2f6e7 }
+#report[data-state=idle] { --accent: var(--muted); --soft: #f2f4ef }
+#icon { color: white; background: var(--accent); display: grid; place-items: center; width: 29px; height: 29px; border-radius: 50%; font: 700 20px/1 system-ui }
+.summary { padding: 18px; border-radius: 11px; background: var(--soft); color: var(--accent) }
+h2 { margin: 0; font-size: 21px; line-height: 1.4; letter-spacing: -.035em }
+#results > div { padding: 22px 0; border-bottom: 1px solid var(--line); display: flex; align-items: center; flex-wrap: wrap; gap: 6px }
+#results code { font: 650 16px/1.5 var(--mono); margin-right: auto }
+#results p { width: 100%; color: var(--ink); font-size: 15px }
+#results button { text-decoration: underline; text-underline-offset: 3px; padding: 5px 3px }
+#note { margin-top: 16px }
+footer { gap: 8px; margin: 22px 0 40px; color: var(--muted) }
+svg, #icon { flex: none }
+@media (max-width: 790px) {
+  header { height: 65px; gap: 7px }
+  header strong { font-size: 19px }
+  header button, a { font-size: 13px; padding: 5px 2px }
+  h1 { margin: 30px 0 9px }
+  main > p { font-size: 14px }
+  .grid { grid-template-columns: minmax(0, 1fr); gap: 14px }
+  .samples { margin: 22px 0 12px; gap: 5px }
+  .samples button { padding: 6px 10px; font-size: 13px }
+  .toolbar { padding: 7px 7px 7px 16px }
+  textarea { padding: 12px 16px; font-size: 13px; line-height: 1.6 }
+  .release, #report { padding: 14px 16px }
+  .summary { padding: 12px; gap: 8px }
+  h2 { font-size: 18px }
+  #results > div { padding: 13px 0 }
+  #results code { font-size: 14px }
+  footer { align-items: flex-start; margin-top: 18px }
+  footer svg { margin-top: 2px }
+}
+@media (max-width: 420px) {
+  textarea { min-height: 15em }
+  #samples { width: 100% }
+  .samples button { padding: 6px 9px }
+  .toolbar button, #results button { font-size: 12px }
+}

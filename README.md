@@ -3,6 +3,8 @@ Review editorial metadata and keep shared images in sync across pages.
 
 下書きの確認と、一覧・トップ・SNSで使う画像の更新漏れをチェックします。
 
+[ShowCheck for HTML](showcheck/README.md) finds stale Open Graph and X image URLs in a Fetch Response or a static file. [ブラウザで試す・Honoのテストに組み込む](showcheck/README.ja.md)
+
 [DidItWork](DIDITWORK.md) compares Git changes with weekday-matched GA4 counts. Gitの変更前後を同じ曜日で比較できます。[28日後の自動測定とメール通知](DIDITWORK.md#scheduled-reports)と[毎日のタイトル改善・自動復元](DIDITWORK.md#daily-title-experiments)にも対応しています。
 
 ## What guides us / 開発の原点
@@ -19,7 +21,7 @@ We start with something that felt wrong in use. We reproduce it, look for anothe
 
 ## Try it / 試す
 
-Node.js 22+ · No dependencies · 追加パッケージ不要
+Core examples · Node.js 22+ · No dependencies · 以下の基本例は追加パッケージ不要
 
 ```sh
 git clone https://github.com/attrip/attrip-core.git
@@ -43,6 +45,8 @@ console.log(review(draft)) // ['reviewed']
 Returns fields requiring attention. Checks URL syntax only. The reviewed flag is supplied by the caller. This library cannot establish approval, verify facts or publish.
 
 ## ShowCheck
+
+For share tags in raw HTML, see [`checkShareImages`](showcheck/README.md). [HTMLやResponseからOGPとXを直接検査する](showcheck/README.ja.md)
 
 Compare the image shown on a card with the assets allowed there. Pass one observation per item, placement and viewport. The caller supplies the rules and browser measurements. ShowCheck never fetches or republishes an image.
 

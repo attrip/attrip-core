@@ -1,0 +1,44 @@
+{
+  "name": "@attrip/showcheck",
+  "version": "0.1.0",
+  "description": "Catch stale Open Graph and X images in HTML or a Fetch Response.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/attrip/attrip-core.git",
+    "directory": "showcheck"
+  },
+  "types": "./index.d.mts",
+  "exports": {
+    ".": {
+      "types": "./index.d.mts",
+      "import": "./index.mjs"
+    }
+  },
+  "bin": {
+    "showcheck": "./cli.mjs"
+  },
+  "sideEffects": false,
+  "files": [
+    "index.mjs",
+    "index.d.mts",
+    "cli.mjs",
+    "LICENSE",
+    "README.ja.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "demo": "node demo/build.mjs"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "parse5": "^8.1.1"
+  },
+  "devDependencies": {
+    "esbuild-wasm": "0.28.2",
+    "hono": "^5.0.6"
+  }
+}
