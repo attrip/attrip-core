@@ -18,10 +18,10 @@ A new share image can inherit the previous image's description, as in [this Jetp
 | Also require explicit non-empty descriptions | `{ alt: true }` | `--alt` |
 | Check both against approved text | `{ url, alt: 'Summer concert at Hill Hall' }` | `--alt-file poster.txt` |
 
-With pnpm 11, replace `dist/index.html` with your built page.
+The pnpm 11 examples pin ShowCheck 0.2.0 so a cached earlier version cannot change the result. Replace `dist/index.html` with your built page.
 
 ```sh
-pnpm --package='github:attrip/attrip-core#path:/showcheck' dlx showcheck --alt dist/index.html
+pnpm --package='github:attrip/attrip-core#2e77a1c4ae08cf610cc42e2b6ea8d9e67531a38b&path:/showcheck' dlx showcheck --alt dist/index.html
 ```
 
 Both descriptions can be present and wrong. Review the image, save the intended description to a UTF-8 file and replace `--alt` with `--alt-file poster.txt`. For different reviewed descriptions, pass `{ alt: { og: 'Summer concert at Hill Hall', twitter: 'Hill Hall hosts the summer concert' } }` in JavaScript.
@@ -31,7 +31,7 @@ The check does not interpret pixels, inspect inline `<img alt>` attributes or pr
 ## Check just the URLs
 
 ```sh
-pnpm --package='github:attrip/attrip-core#path:/showcheck' dlx showcheck dist/index.html
+pnpm --package='github:attrip/attrip-core#2e77a1c4ae08cf610cc42e2b6ea8d9e67531a38b&path:/showcheck' dlx showcheck dist/index.html
 ```
 
 In JavaScript, a stale X image points to the exact tag.
@@ -67,7 +67,7 @@ Open `ShowCheck.html` in a browser. Choose **Both stale**, clear the expected UR
 With pnpm 11, install the [GitHub subdirectory](https://pnpm.io/package-sources) and commit your lockfile to keep the selected revision.
 
 ```sh
-pnpm add -D 'github:attrip/attrip-core#path:/showcheck'
+pnpm add -D 'github:attrip/attrip-core#2e77a1c4ae08cf610cc42e2b6ea8d9e67531a38b&path:/showcheck'
 ```
 
 With npm, use a checkout of this repository. From your application's root, with `attrip-core` next to it, run
