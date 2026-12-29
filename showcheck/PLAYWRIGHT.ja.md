@@ -18,6 +18,13 @@ npm run example:browser
 
 自分のプロジェクトに入れる場合は、[GitHubからShowCheckを導入](README.ja.md#自分のプロジェクトに入れる)し、開発用の依存関係に `playwright` を追加してください。0.3.0以降の `/playwright` から使えます。画像検査とオフライン版は引き続き単独で使えます。
 
+新しいプロジェクトでpnpm 11を使う場合は、次の2行で検証済みの組み合わせを導入できます。
+
+```sh
+pnpm add -D 'github:attrip/attrip-core#09d526e34b1b86a31a568654b1acdbda18f95099&path:/showcheck' playwright@1.62.1
+pnpm exec playwright install --no-shell chromium
+```
+
 ## どのボタンが、どの文章をコピーしたか
 
 同じ名前のボタンが3つあるとき、最初と最後が合っていても真ん中のボタンが隣の文章をコピーすることがあります。確認済みの原稿を表示順に並べて、1件ずつ試します。

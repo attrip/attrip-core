@@ -18,6 +18,13 @@ The [Hono example](https://github.com/attrip/attrip-core/blob/main/showcheck/exa
 
 In another project, [install ShowCheck from GitHub](README.md#use-it-in-another-project) and add `playwright` as a dev dependency. Use the `/playwright` export from version 0.3.0 or later. The HTML checks and offline ZIP work independently.
 
+To try the tested pair with pnpm 11 in a new project, run
+
+```sh
+pnpm add -D 'github:attrip/attrip-core#09d526e34b1b86a31a568654b1acdbda18f95099&path:/showcheck' playwright@1.62.1
+pnpm exec playwright install --no-shell chromium
+```
+
 ## Check each button
 
 A docs page has three snippets with identical Copy buttons. Check the middle one too. Read the expected strings from a reviewed fixture in display order.

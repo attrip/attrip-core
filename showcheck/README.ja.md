@@ -20,10 +20,10 @@
 | 両方に説明があるか確認する | `{ alt: true }` | `--alt` |
 | 説明を確認済みの文章と比べる | `{ url, alt: '夏の演奏会の会場は丘のホール' }` | `--alt-file poster.txt` |
 
-pnpm 11があれば、次の1行で説明の有無を検査できます。古いキャッシュの影響を避けるため、例ではShowCheck 0.2.0を指定しています。`dist/index.html` を手元のHTMLファイルに置き換えてください。
+pnpm 11があれば、次の1行で説明の有無を検査できます。古いキャッシュの影響を避けるため、例ではShowCheck 0.3.0を指定しています。`dist/index.html` を手元のHTMLファイルに置き換えてください。
 
 ```sh
-pnpm --package='github:attrip/attrip-core#2e77a1c4ae08cf610cc42e2b6ea8d9e67531a38b&path:/showcheck' dlx showcheck --alt dist/index.html
+pnpm --package='github:attrip/attrip-core#09d526e34b1b86a31a568654b1acdbda18f95099&path:/showcheck' dlx showcheck --alt dist/index.html
 ```
 
 説明が両方にあっても、内容が古いことがあります。画像を見て正しい説明をUTF-8の `poster.txt` に書き、`--alt` を `--alt-file poster.txt` に替えて試してください。媒体ごとに文章を変える場合は、JavaScriptで `{ alt: { og: '丘のホールで夏の演奏会', twitter: '夏の演奏会は丘のホールで開催' } }` を渡せます。
@@ -33,7 +33,7 @@ pnpm --package='github:attrip/attrip-core#2e77a1c4ae08cf610cc42e2b6ea8d9e67531a3
 ## 画像URLの検査
 
 ```sh
-pnpm --package='github:attrip/attrip-core#2e77a1c4ae08cf610cc42e2b6ea8d9e67531a38b&path:/showcheck' dlx showcheck dist/index.html
+pnpm --package='github:attrip/attrip-core#09d526e34b1b86a31a568654b1acdbda18f95099&path:/showcheck' dlx showcheck dist/index.html
 ```
 
 JavaScriptのテストからも同じ検査ができます。
@@ -71,7 +71,7 @@ npm run demo
 pnpm 11では[GitHubのサブディレクトリ](https://pnpm.io/package-sources)を直接指定できます。導入した版を固定するには `pnpm-lock.yaml` もコミットします。
 
 ```sh
-pnpm add -D 'github:attrip/attrip-core#path:/showcheck'
+pnpm add -D 'github:attrip/attrip-core#09d526e34b1b86a31a568654b1acdbda18f95099&path:/showcheck'
 ```
 
 npmを使う場合は、上の手順で取得した `attrip-core` がプロジェクトの隣にある状態で、自分のプロジェクトのルートから次を実行します。
